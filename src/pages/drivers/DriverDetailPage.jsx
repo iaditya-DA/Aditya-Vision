@@ -14,6 +14,8 @@ import FormPage from "../../components/layout/FormPage";
 import Button from "../../components/common/Button";
 import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import { formatCurrency, formatDate } from "../../utils/formatters";
@@ -149,6 +151,133 @@ const DriverDetailPage = () => {
   }
 
   return (
+    <>
+      {/* =================================================================== */}
+      {/* MOBILE VIEW (< 768px) matching 22-DriverDetail.png                  */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-24 space-y-3">
+        <MobileInnerHeader
+          title={driver.name}
+          subtitle={driver.code || driver.id}
+          onBack={() => navigate("/drivers")}
+        />
+
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Status</span>
+            <MobileStatusPill status={driver.status} />
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Mobile</span>
+            <a href={`tel:${driver.mobile}`} className="font-semibold text-[#171a21]">
+              {driver.mobile}
+            </a>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">City</span>
+            <span className="font-semibold text-[#171a21]">{driver.city || "—"}</span>
+          </div>
+        </div>
+
+        <h3 className="text-sm font-extrabold text-[#171a21] font-heading pt-1">
+          Vehicle
+        </h3>
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Type</span>
+            <span className="font-semibold text-[#171a21]">{driver.vehicleType || "—"}</span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Number</span>
+            <span className="font-semibold text-[#171a21] font-mono">{driver.vehicleNumber || "—"}</span>
+          </div>
+        </div>
+
+        {canViewBank && bank && (
+          <>
+            <h3 className="text-sm font-extrabold text-[#171a21] font-heading pt-1">
+              Bank details
+            </h3>
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+              <div className="px-4 py-3 flex items-center justify-between text-sm">
+                <span className="text-[#555d6b]">Account</span>
+                <span className="font-semibold text-[#171a21] font-mono">
+                  {bank.accountNumber || "—"}
+                </span>
+              </div>
+              <div className="px-4 py-3 flex items-center justify-between text-sm">
+                <span className="text-[#555d6b]">IFSC</span>
+                <span className="font-semibold text-[#171a21] font-mono">
+                  {bank.ifscCode || "—"}
+                </span>
+              </div>
+            </div>
+          </>
+        )}
+
+        <h3 className="text-sm font-extrabold text-[#171a21] font-heading pt-1">
+          Recent deliveries
+        </h3>
+        {deliveries.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 text-xs text-[#555d6b]">
+            No deliveries assigned yet.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {deliveries.slice(0, 4).map((del) => (
+              <button
+                key={del.id}
+                type="button"
+                onClick={() => navigate(`/deliveries/${del.id}`)}
+                className="w-full text-left bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-[#171a21] truncate">
+                    {del.customerName}
+                  </span>
+                  <MobileStatusPill status={del.status} />
+                </div>
+                <div className="flex items-center justify-between gap-2 mt-1 text-xs text-[#555d6b]">
+                  <span>{del.id} · {formatDate(del.deliveryDate)}</span>
+                  <span className="font-bold text-[#171a21]">
+                    {formatCurrency((Number(del.deliveryCharges) || 0) + (Number(del.additionalCharges) || 0))}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+            <div className="text-xs text-[#555d6b]">Total Earnings</div>
+            <div className="text-xl font-extrabold text-[#171a21] font-heading mt-0.5 tabular-nums">
+              {formatCurrency(ledger.totalEarnings)}
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+            <div className="text-xs text-[#555d6b]">Total Paid</div>
+            <div className="text-xl font-extrabold text-[#15803d] font-heading mt-0.5 tabular-nums">
+              {formatCurrency(ledger.totalPaid)}
+            </div>
+          </div>
+        </div>
+
+        <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => navigate(`/drivers/${driver.id}/edit`)}
+            className="w-full h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold cursor-pointer"
+          >
+            Edit Driver
+          </button>
+        </div>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block">
     <FormPage
       title={driver.name}
       backTo="/drivers"
@@ -466,6 +595,8 @@ const DriverDetailPage = () => {
         onCancel={() => setDeleteDialogOpen(false)}
       />
     </FormPage>
+      </div>
+    </>
   );
 };
 

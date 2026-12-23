@@ -28,6 +28,8 @@ import { useToast } from "../../hooks/useToast";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Modal from "../../components/common/Modal";
 import Pagination from "../../components/common/Pagination";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import {
   extractTableFromPdf,
   extractTableFromParsedPdf,
@@ -993,7 +995,60 @@ const VanAdminPage = () => {
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <>
+      {/* =================================================================== */}
+      {/* MOBILE VIEW (< 768px) matching 24-VanAdmin.png                      */}
+      {/* =================================================================== */}
+      <div className="md:hidden space-y-4 pb-8">
+        <MobileInnerHeader
+          title="VAN Management"
+          subtitle="Super Admin only"
+        />
+
+        <div className="rounded-2xl bg-[#dbeafe] text-[#1e3a8a] px-4 py-3 text-xs font-medium leading-relaxed">
+          PDF cropping, column mapping and cell editing work best on a computer. On phone you can view and manage uploads.
+        </div>
+
+        <h3 className="text-sm font-extrabold text-[#171a21] font-heading">
+          Upload History
+        </h3>
+        {loadingInitial ? (
+          <div className="py-8 flex justify-center">
+            <Loader2 className="w-6 h-6 text-[#c62828] animate-spin" />
+          </div>
+        ) : history.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-5 text-center text-sm text-[#555d6b]">
+            No uploads yet.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {history.map((h) => {
+              const isAct = companies.some((c) => c.activeUploadId === h.id);
+              return (
+                <div
+                  key={h.id}
+                  className="bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#171a21] truncate">
+                      {h.companyName || h.companyKey || "Catalog"} price list
+                    </div>
+                    <div className="text-xs text-[#555d6b] mt-0.5">
+                      {(h.rowCount || 0).toLocaleString("en-IN")} items · {formatDate(h.createdAt)}
+                    </div>
+                  </div>
+                  <MobileStatusPill status={isAct ? "Active" : "Inactive"} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block max-w-[1400px] mx-auto space-y-5">
       {/* ── TOP HEADER ── */}
       <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2577,6 +2632,7 @@ const VanAdminPage = () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 
