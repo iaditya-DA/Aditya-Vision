@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Home,
@@ -6,7 +6,7 @@ import {
   Truck,
   Users,
   Search,
-  MoreHorizontal,
+  LayoutGrid,
   FileCheck,
   History,
   UserCog,
@@ -14,18 +14,32 @@ import {
   Settings,
   Database,
   FileSpreadsheet,
-  Info,
+  User,
   LogOut,
-  ChevronRight,
+  Bell,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
-import BottomSheet from "./BottomSheet";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 import { InstallAppButton } from "../pwa/PwaStatusBanners";
+import { subscribeUserNotifications } from "../../services/notificationService";
+import MobileNotificationsSheet from "./MobileNotificationsSheet";
 
 const MobileBottomTabs = () => {
   const location = useLocation();
   const { user, logout, isSuperAdmin, hasPermission } = useAuth();
+  const { canInstall, isInstalled } = usePwaStatus();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+
+  useEffect(() => {
+    const unsub = subscribeUserNotifications(user, (list) => {
+      setNotifications(list);
+    });
+    return () => unsub();
+  }, [user]);
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
 
   const canDashboard = isSuperAdmin || hasPermission("dashboard");
   const canBinUpdate = isSuperAdmin || hasPermission("binUpdate");
@@ -38,7 +52,7 @@ const MobileBottomTabs = () => {
   const canReports = isSuperAdmin || hasPermission("reports");
   const canSettings = isSuperAdmin || hasPermission("settings.view") || hasPermission("settings");
 
-  // Build up to 4 primary tabs based on role/permissions + 1 "More" tab (max 5 total)
+  // Up to 4 primary tabs based on permissions + "More" (max 5 total)
   const primaryPool = [
     canDashboard && {
       key: "dashboard",
@@ -86,47 +100,128 @@ const MobileBottomTabs = () => {
 
   const primaryTabs = primaryPool.slice(0, 4);
 
-  // Every route the user has permission for is reachable in "More"
-  const allPermittedRoutes = [
-    canDashboard && { label: "Dashboard", path: "/dashboard", icon: Home },
-    canBinUpdate && { label: "Display / Defective Bin Update", path: "/bin-update", icon: Package },
-    canDeliveries && { label: "Deliveries", path: "/deliveries", icon: Truck },
-    canDrivers && { label: "Drivers", path: "/drivers", icon: Users },
-    canVan && { label: "VAN Lookup", path: "/van", icon: Search },
-    canPaymentRequests && { label: "Payment Requests", path: "/payment-requests", icon: FileCheck },
-    canPaymentHistory && { label: "Payment History", path: "/payment-history", icon: History },
-    canUsers && { label: "Users & Staff", path: "/users", icon: UserCog },
-    canReports && { label: "Reports", path: "/reports", icon: BarChart3 },
-    canSettings && { label: "Settings", path: "/settings", icon: Settings },
-    isSuperAdmin && { label: "Data Management", path: "/settings/data-management", icon: Database },
-    isSuperAdmin && { label: "VAN Management", path: "/van/admin", icon: FileSpreadsheet },
-    { label: "About Developer", path: "/about-developer", icon: Info },
+  const operationsTiles = [
+    canDrivers && {
+      label: "Drivers",
+      path: "/drivers",
+      icon: Truck,
+      tileCls: "bg-[#dbeafe] text-[#1d4ed8]",
+    },
+    canPaymentRequests && {
+      label: "Payment Requests",
+      path: "/payment-requests",
+      icon: FileCheck,
+      tileCls: "bg-[#fef3c7] text-[#b45309]",
+    },
+    canPaymentHistory && {
+      label: "Payment History",
+      path: "/payment-history",
+      icon: History,
+      tileCls: "bg-[#dcfce7] text-[#15803d]",
+    },
+    canDeliveries &&
+      !primaryTabs.some((t) => t.key === "deliveries") && {
+        label: "Deliveries",
+        path: "/deliveries",
+        icon: Truck,
+        tileCls: "bg-[#fdeaea] text-[#c62828]",
+      },
+    canVan &&
+      !primaryTabs.some((t) => t.key === "van") && {
+        label: "VAN Lookup",
+        path: "/van",
+        icon: Search,
+        tileCls: "bg-[#f3f4f6] text-[#171a21]",
+      },
+    canBinUpdate &&
+      !primaryTabs.some((t) => t.key === "bin-update") && {
+        label: "Bin Update",
+        path: "/bin-update",
+        icon: Package,
+        tileCls: "bg-[#fdeaea] text-[#c62828]",
+      },
+  ].filter(Boolean);
+
+  const adminTiles = [
+    canUsers && {
+      label: "Users & Staff",
+      path: "/users",
+      icon: UserCog,
+      tileCls: "bg-[#fdeaea] text-[#c62828]",
+    },
+    canReports && {
+      label: "Reports",
+      path: "/reports",
+      icon: BarChart3,
+      tileCls: "bg-[#dbeafe] text-[#1d4ed8]",
+    },
+    canSettings && {
+      label: "Settings",
+      path: "/settings",
+      icon: Settings,
+      tileCls: "bg-[#f3f4f6] text-[#171a21]",
+    },
+    isSuperAdmin && {
+      label: "Data Management",
+      path: "/settings/data-management",
+      icon: Database,
+      tileCls: "bg-[#fef3c7] text-[#b45309]",
+    },
+    isSuperAdmin && {
+      label: "VAN Manage",
+      path: "/van/admin",
+      icon: FileSpreadsheet,
+      tileCls: "bg-[#dcfce7] text-[#15803d]",
+    },
+    {
+      label: "About Developer",
+      path: "/about-developer",
+      icon: User,
+      tileCls: "bg-[#f3f4f6] text-[#555d6b]",
+    },
   ].filter(Boolean);
 
   const isMoreActive =
-    !primaryTabs.some((t) => t.match(location.pathname)) &&
-    allPermittedRoutes.some((r) => location.pathname.startsWith(r.path));
+    moreOpen ||
+    (!primaryTabs.some((t) => t.match(location.pathname)) &&
+      [...operationsTiles, ...adminTiles].some((r) =>
+        location.pathname.startsWith(r.path)
+      ));
+
+  const userInitial = (user?.name || "U").trim().charAt(0).toUpperCase();
+  const userBranch = user?.rawStore || user?.store || "No Branch Assigned";
 
   return (
     <>
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-[#e5e7eb] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.04)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#e5e7eb] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="flex items-stretch justify-around h-16 px-1">
+        <div className="grid grid-cols-5 h-[66px] px-1 pt-1.5 pb-1">
           {primaryTabs.map((tab) => {
             const Icon = tab.icon;
-            const active = tab.match(location.pathname);
+            const active = !moreOpen && tab.match(location.pathname);
             return (
               <Link
                 key={tab.key}
                 to={tab.path}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1 transition-colors ${
+                onClick={() => setMoreOpen(false)}
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
                   active ? "text-[#c62828]" : "text-[#555d6b]"
                 }`}
               >
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
-                <span className={`text-[11px] leading-none truncate max-w-full ${active ? "font-bold" : "font-medium"}`}>
+                <span
+                  className={`w-[52px] h-[30px] rounded-full flex items-center justify-center transition-colors ${
+                    active ? "bg-[#fdeaea]" : "bg-transparent"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.9} />
+                </span>
+                <span
+                  className={`text-[11px] leading-none truncate max-w-full ${
+                    active ? "font-bold" : "font-medium"
+                  }`}
+                >
                   {tab.label}
                 </span>
               </Link>
@@ -135,76 +230,151 @@ const MobileBottomTabs = () => {
 
           <button
             type="button"
-            onClick={() => setMoreOpen(true)}
-            className={`flex-1 flex flex-col items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1 transition-colors cursor-pointer ${
-              isMoreActive || moreOpen ? "text-[#c62828]" : "text-[#555d6b]"
+            onClick={() => setMoreOpen((prev) => !prev)}
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] cursor-pointer transition-colors ${
+              isMoreActive ? "text-[#c62828]" : "text-[#555d6b]"
             }`}
           >
-            <MoreHorizontal className="w-5 h-5" />
-            <span className={`text-[11px] leading-none ${isMoreActive || moreOpen ? "font-bold" : "font-medium"}`}>
+            <span
+              className={`w-[52px] h-[30px] rounded-full flex items-center justify-center transition-colors ${
+                isMoreActive ? "bg-[#fdeaea]" : "bg-transparent"
+              }`}
+            >
+              <LayoutGrid className="w-5 h-5" strokeWidth={isMoreActive ? 2.2 : 1.9} />
+            </span>
+            <span
+              className={`text-[11px] leading-none ${
+                isMoreActive ? "font-bold" : "font-medium"
+              }`}
+            >
               More
             </span>
           </button>
         </div>
       </nav>
 
-      <BottomSheet
-        isOpen={moreOpen}
-        onClose={() => setMoreOpen(false)}
-        title="All Modules"
-        subtitle={
-          user
-            ? `${user.name} · ${user.rawStore || user.store || "No Branch"}`
-            : ""
-        }
-      >
-        <div className="space-y-2">
-          <InstallAppButton className="w-full mb-3" />
+      {/* Full Mobile "More" Overlay matching 03-More.png */}
+      {moreOpen && (
+        <div
+          className="md:hidden fixed inset-0 bottom-[calc(66px+env(safe-area-inset-bottom))] z-30 bg-[#f6f7f9] overflow-y-auto animate-in fade-in-50 duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-label="More menu"
+        >
+          {/* Red Curved User Header */}
+          <header className="relative bg-[#c62828] text-white px-5 pt-6 pb-7 rounded-b-[28px] text-center">
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              className="absolute right-4 top-5 w-11 h-11 rounded-full border border-white/70 text-white flex items-center justify-center cursor-pointer"
+              aria-label="Notifications"
+            >
+              <Bell className="w-5 h-5" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-white ring-2 ring-[#c62828]" />
+              )}
+            </button>
 
-          <div className="divide-y divide-[#e5e7eb] rounded-2xl border border-[#e5e7eb] overflow-hidden bg-white">
-            {allPermittedRoutes.map((route) => {
-              const Icon = route.icon;
-              const active =
-                location.pathname === route.path ||
-                (route.path !== "/van" &&
-                  route.path !== "/dashboard" &&
-                  location.pathname.startsWith(route.path));
-              return (
-                <Link
-                  key={route.path}
-                  to={route.path}
-                  onClick={() => setMoreOpen(false)}
-                  className={`flex items-center justify-between px-4 py-3 min-h-[48px] transition-colors ${
-                    active
-                      ? "bg-[#FFF1F0] text-[#c62828]"
-                      : "text-[#171a21] hover:bg-gray-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Icon className="w-5 h-5 shrink-0" />
-                    <span className="text-sm font-semibold truncate">
-                      {route.label}
-                    </span>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[#555d6b] shrink-0" />
-                </Link>
-              );
-            })}
+            <div className="w-14 h-14 mx-auto rounded-full bg-white text-[#c62828] flex items-center justify-center text-xl font-extrabold font-heading shadow-xs">
+              {userInitial}
+            </div>
+            <h2 className="mt-2.5 text-lg font-extrabold font-heading leading-tight">
+              {user?.name || "Staff Member"}
+            </h2>
+            <p className="text-xs text-white/90 mt-0.5">
+              {user?.role || "Staff"} · {userBranch}
+            </p>
+          </header>
+
+          <div className="px-4 py-5 space-y-5">
+            {operationsTiles.length > 0 && (
+              <section className="space-y-2.5">
+                <h3 className="text-sm font-extrabold text-[#171a21] font-heading">
+                  Operations
+                </h3>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {operationsTiles.map((tile) => {
+                    const Icon = tile.icon;
+                    return (
+                      <Link
+                        key={tile.path}
+                        to={tile.path}
+                        onClick={() => setMoreOpen(false)}
+                        className="bg-white rounded-2xl border border-[#e5e7eb] p-3 flex flex-col items-center justify-center gap-2 text-center min-h-[104px] active:bg-gray-50"
+                      >
+                        <span
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center ${tile.tileCls}`}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </span>
+                        <span className="text-xs font-semibold text-[#171a21] leading-tight">
+                          {tile.label}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {adminTiles.length > 0 && (
+              <section className="space-y-2.5">
+                <h3 className="text-sm font-extrabold text-[#171a21] font-heading">
+                  Administration
+                </h3>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {adminTiles.map((tile) => {
+                    const Icon = tile.icon;
+                    return (
+                      <Link
+                        key={tile.path}
+                        to={tile.path}
+                        onClick={() => setMoreOpen(false)}
+                        className="bg-white rounded-2xl border border-[#e5e7eb] p-3 flex flex-col items-center justify-center gap-2 text-center min-h-[104px] active:bg-gray-50"
+                      >
+                        <span
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center ${tile.tileCls}`}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </span>
+                        <span className="text-xs font-semibold text-[#171a21] leading-tight">
+                          {tile.label}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <div
+              className={`grid gap-3 pt-1 ${
+                !isInstalled && canInstall ? "grid-cols-2" : "grid-cols-1"
+              }`}
+            >
+              <InstallAppButton className="w-full h-[52px] rounded-2xl" />
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  logout();
+                }}
+                className="w-full h-[52px] rounded-2xl bg-white border border-[#f5c2c7] text-[#c62828] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
+              </button>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMoreOpen(false);
-              logout();
-            }}
-            className="w-full mt-3 h-12 rounded-2xl bg-rose-50 text-[#c62828] border border-rose-200 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Logout</span>
-          </button>
         </div>
-      </BottomSheet>
+      )}
+
+      <MobileNotificationsSheet
+        isOpen={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        notifications={notifications}
+        userUid={user?.uid || user?.id}
+      />
     </>
   );
 };

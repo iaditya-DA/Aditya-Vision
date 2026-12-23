@@ -266,6 +266,11 @@ service cloud.firestore {
         request.resource.data.modelCode.size() > 0 &&
         request.resource.data.quantity is int &&
         request.resource.data.quantity > 0 &&
+        request.resource.data.quantity <= 20 &&
+        (!('serialNumbers' in request.resource.data) || (
+          request.resource.data.serialNumbers is list &&
+          request.resource.data.serialNumbers.size() <= request.resource.data.quantity
+        )) &&
         request.resource.data.action in ['display_add', 'display_remove', 'defective_add', 'defective_remove'] &&
         (
           (request.resource.data.action in ['display_add', 'display_remove'] && request.resource.data.binType == 'display') ||
@@ -326,6 +331,58 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == request.resource.data.status;
 
       allow update, delete: if false;
+    }
+
+    match /binSerials/{serialId} {
+      allow read: if canViewBinStock() || canApproveBin() || isStaff();
+
+      allow create: if (
+        isStaff() &&
+        request.resource.data.status == 'pending_add' &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        userMatchesBranch(request.resource.data.branch) &&
+        request.resource.data.requestId is string &&
+        request.resource.data.requestId.size() > 0 &&
+        existsAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)) &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.requestedBy == request.auth.uid
+      ) || (
+        canApproveBin() &&
+        request.resource.data.status in ['in_display', 'in_defective', 'removed'] &&
+        request.resource.data.requestId is string &&
+        request.resource.data.requestId.size() > 0 &&
+        exists(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)) &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Approved'
+      );
+
+      allow update: if (
+        isStaff() &&
+        resource.data.status == 'removed' &&
+        request.resource.data.status == 'pending_add' &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        userMatchesBranch(request.resource.data.branch) &&
+        request.resource.data.requestId is string &&
+        request.resource.data.requestId.size() > 0 &&
+        existsAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)) &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.requestedBy == request.auth.uid
+      ) || (
+        canApproveBin() &&
+        request.resource.data.status in ['in_display', 'in_defective', 'removed'] &&
+        request.resource.data.requestId is string &&
+        request.resource.data.requestId.size() > 0 &&
+        exists(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)) &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Approved'
+      );
+
+      allow delete: if canApproveBin() &&
+        resource.data.status == 'pending_add' &&
+        resource.data.requestId is string &&
+        exists(/databases/$(database)/documents/binRequests/$(resource.data.requestId)) &&
+        get(/databases/$(database)/documents/binRequests/$(resource.data.requestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(resource.data.requestId)).data.status == 'Rejected';
     }
   }
 }

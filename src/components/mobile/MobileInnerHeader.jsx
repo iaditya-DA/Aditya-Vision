@@ -1,36 +1,56 @@
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+/**
+ * Mobile inner screen header matching design-handoff/screens:
+ * Curved red (#c62828, rounded-b-[24px]) with centered title + subtitle,
+ * optional white circular back button on the left and optional right action.
+ */
 const MobileInnerHeader = ({
   title,
   subtitle = "",
+  showBack = true,
   onBack = null,
   rightAction = null,
 }) => {
   const navigate = useNavigate();
 
+  const hasSide = showBack || Boolean(rightAction);
+
   return (
-    <div className="md:hidden -mx-4 -mt-4 mb-4 sticky top-0 z-20 bg-white border-b border-[#e5e7eb] px-3 py-2.5 flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5 min-w-0">
-        <button
-          type="button"
-          onClick={() => (onBack ? onBack() : navigate(-1))}
-          className="w-11 h-11 rounded-xl flex items-center justify-center text-[#171a21] hover:bg-gray-100 active:bg-gray-200 transition-colors cursor-pointer shrink-0"
-          aria-label="Go back"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div className="min-w-0">
-          <h1 className="text-base font-bold text-[#171a21] truncate leading-tight">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="text-xs text-[#555d6b] truncate mt-0.5">{subtitle}</p>
+    <header className="md:hidden -mx-4 -mt-4 mb-4 bg-[#c62828] text-white px-4 py-3.5 rounded-b-[24px] flex items-center gap-2 min-h-[80px]">
+      {hasSide && (
+        <div className="w-11 flex-none flex items-center justify-start">
+          {showBack && (
+            <button
+              type="button"
+              onClick={() => (onBack ? onBack() : navigate(-1))}
+              className="w-11 h-11 rounded-full bg-white text-[#171a21] flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
+              aria-label="Go back"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
           )}
         </div>
+      )}
+
+      <div className="flex-1 min-w-0 text-center px-1">
+        <h1 className="text-[18px] sm:text-xl font-extrabold leading-snug break-words font-heading">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-xs text-white/90 leading-snug break-words mt-0.5">
+            {subtitle}
+          </p>
+        )}
       </div>
-      {rightAction && <div className="shrink-0">{rightAction}</div>}
-    </div>
+
+      {hasSide && (
+        <div className="min-w-[44px] flex-none flex items-center justify-end">
+          {rightAction}
+        </div>
+      )}
+    </header>
   );
 };
 

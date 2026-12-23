@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Handshake } from "lucide-react";
+import { ArrowLeft, Handshake, Mail, Phone, ExternalLink } from "lucide-react";
+import MobileInnerHeader from "../components/mobile/MobileInnerHeader";
 
 const ADITYA = {
   name: "Aditya Kumar Jha",
@@ -68,7 +69,105 @@ const AboutDeveloper = () => {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-7rem)] flex flex-col px-4 sm:px-6 lg:px-8 xl:px-10 pb-12">
+    <>
+      {/* Mobile View (07-About.png) */}
+      <div className="md:hidden pb-8 space-y-4">
+        <MobileInnerHeader
+          title="About Developer"
+          subtitle="The team behind this portal"
+        />
+
+        <div className="px-4 space-y-4">
+          {/* Team Photos Card */}
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-5 flex flex-col items-center">
+            <div className="relative flex items-center justify-center">
+              <div className="w-28 h-28 rounded-full overflow-hidden bg-[#e5e5e7] ring-4 ring-white shadow-md z-10">
+                <img
+                  src="/developer.jpg"
+                  onError={(e) => {
+                    if (e.currentTarget.src.endsWith(".jpg")) {
+                      e.currentTarget.src = "/developer.jpeg";
+                    }
+                  }}
+                  alt={ADITYA.name}
+                  className="w-full h-full object-cover"
+                  style={{ objectPosition: "center 25%" }}
+                />
+              </div>
+              <div className="w-28 h-28 rounded-full overflow-hidden bg-[#e5e5e7] -ml-5 ring-4 ring-white shadow-md">
+                <img
+                  src="/abhishek.jpg"
+                  onError={(e) => {
+                    if (e.currentTarget.src.endsWith(".jpg")) {
+                      e.currentTarget.src = "/abhishek.jpeg";
+                    }
+                  }}
+                  alt={ABHISHEK.name}
+                  className="w-full h-full object-cover"
+                  style={{ objectPosition: "center 15%" }}
+                />
+              </div>
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-0 z-20 w-9 h-9 rounded-full bg-white shadow-md border border-rose-100 flex items-center justify-center">
+                <Handshake className="w-4 h-4 text-[#c62828]" />
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs text-center text-[#555d6b]">
+              Developed by Aditya Kumar Jha in collaboration with Abhishek Kumar Jha, Accountant at Aditya Vision Ltd
+            </p>
+          </div>
+
+          {/* Team Members Card */}
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#f1f3f5]">
+            <div className="px-4 py-3.5 flex items-center justify-between gap-2">
+              <span className="text-sm text-[#171a21] font-medium">{ADITYA.name}</span>
+              <span className="text-xs font-semibold text-[#171a21]">{ADITYA.role}</span>
+            </div>
+            <div className="px-4 py-3.5 flex items-center justify-between gap-2">
+              <span className="text-sm text-[#171a21] font-medium">{ABHISHEK.name}</span>
+              <span className="text-xs font-semibold text-[#171a21]">{ABHISHEK.role}</span>
+            </div>
+          </div>
+
+          {/* Contact Actions */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <a
+              href={`mailto:${ADITYA.email}?subject=Project%20Opportunity`}
+              className="h-11 rounded-2xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1.5"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#c62828]" /> Email
+            </a>
+            <a
+              href={ADITYA.phoneLink}
+              className="h-11 rounded-2xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1.5"
+            >
+              <Phone className="w-3.5 h-3.5 text-[#c62828]" /> Call
+            </a>
+            <a
+              href={ADITYA.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-11 rounded-2xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#c62828]" /> LinkedIn
+            </a>
+          </div>
+
+          {/* What we build */}
+          <div className="space-y-2.5">
+            <h2 className="text-sm font-bold text-[#171a21]">What we build</h2>
+            {whatWeBuild.map((item) => (
+              <div key={item.title} className="bg-white rounded-2xl border border-[#e5e7eb] p-4">
+                <div className="font-semibold text-sm text-[#171a21]">{item.title}</div>
+                <p className="text-xs text-[#555d6b] mt-0.5">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:flex w-full min-h-[calc(100vh-7rem)] flex-col px-4 sm:px-6 lg:px-8 xl:px-10 pb-12">
       <div>
         <button
           type="button"
@@ -324,6 +423,7 @@ const AboutDeveloper = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

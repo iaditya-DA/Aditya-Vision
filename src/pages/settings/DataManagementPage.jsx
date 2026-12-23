@@ -14,7 +14,10 @@ import {
   History,
   FileSpreadsheet,
   Package,
+  Search,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
 import SearchBar from "../../components/common/SearchBar";
@@ -656,9 +659,166 @@ const DataManagementPage = () => {
   }, [activeTab, handleInitiateSingleDelete]);
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <PageHeader
+    <>
+      {/* Mobile View */}
+      <div className="md:hidden pb-20 space-y-4">
+        <MobileInnerHeader
+          title="Data Management"
+          subtitle="Inspect & purge records"
+          backTo="/settings"
+          right={
+            <button
+              type="button"
+              onClick={() => {
+                loadStats();
+                loadTabData();
+              }}
+              className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center"
+              aria-label="Refresh counts"
+            >
+              <RefreshCw className={`w-4 h-4 ${statsLoading || tabLoading ? "animate-spin" : ""}`} />
+            </button>
+          }
+        />
+
+        {/* Collection Tabs */}
+        <div className="px-4 flex gap-2 overflow-x-auto no-scrollbar">
+          {[
+            { id: "deliveries", label: `Deliveries (${statsLoading ? "—" : stats.deliveriesCount})` },
+            { id: "drivers", label: `Drivers (${statsLoading ? "—" : stats.driversCount})` },
+            { id: "paymentRequests", label: `Requests (${statsLoading ? "—" : stats.paymentRequestsCount})` },
+            { id: "savedReports", label: `Reports (${statsLoading ? "—" : stats.savedReportsCount})` },
+            { id: "auditLogs", label: "Audit Logs" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`h-9 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border ${
+                activeTab === t.id
+                  ? "bg-[#c62828] border-[#c62828] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#555d6b]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Search + Bulk Bar */}
+        <div className="px-4 space-y-2.5">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#8c95a3] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search records..."
+              className="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-[#e5e7eb] text-[15px] text-[#171a21] placeholder:text-[#8c95a3] outline-none focus:border-[#c62828]"
+            />
+          </div>
+
+          {activeTab !== "auditLogs" && selectedIds.length > 0 && (
+            <div className="bg-[#fdeaea] border border-[#fca5a5] rounded-2xl px-4 py-2.5 flex items-center justify-between">
+              <span className="text-xs font-bold text-[#c62828]">
+                {selectedIds.length} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setBulkDialogOpen(true)}
+                className="h-8 px-3 rounded-xl bg-[#c62828] text-white text-xs font-bold flex items-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete Selected
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Cards */}
+        <div className="px-4 space-y-3">
+          {tabLoading ? (
+            [1, 2, 3].map((i) => (
+              <div key={i} className="h-24 bg-white rounded-2xl border border-[#e5e7eb] animate-pulse" />
+            ))
+          ) : paginatedData.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] p-8 text-center text-sm text-[#555d6b]">
+              No records found.
+            </div>
+          ) : (
+            paginatedData.map((row) => {
+              const isSelected = selectedIds.includes(row.id);
+              const title =
+                row.customerName || row.name || row.driverName || row.title || row.action || row.id;
+              const sub =
+                row.invoiceNumber || row.mobile || row.code || row.collection || row.category || row.id;
+              return (
+                <div
+                  key={row.id}
+                  className="bg-white rounded-2xl border border-[#e5e7eb] p-4 flex items-start justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    {activeTab !== "auditLogs" && (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() =>
+                          setSelectedIds((prev) =>
+                            isSelected ? prev.filter((x) => x !== row.id) : [...prev, row.id]
+                          )
+                        }
+                        className="mt-1 w-4 h-4 rounded text-[#c62828] border-gray-300"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[15px] text-[#171a21] truncate">{title}</div>
+                      <p className="text-xs text-[#555d6b] truncate mt-0.5">{sub}</p>
+                      <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                        {row.status && <MobileStatusPill status={row.status} />}
+                        {row.requestedAmount != null && (
+                          <span className="text-xs font-bold text-[#171a21]">
+                            {formatCurrency(row.requestedAmount)}
+                          </span>
+                        )}
+                        {(row.createdAt || row.timestamp) && (
+                          <span className="text-[11px] text-[#8c95a3]">
+                            {formatDate(row.createdAt || row.timestamp)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {activeTab !== "auditLogs" && (
+                    <button
+                      type="button"
+                      onClick={() => handleInitiateSingleDelete(row)}
+                      className="w-9 h-9 rounded-xl bg-red-50 text-[#c62828] flex items-center justify-center shrink-0"
+                      aria-label="Delete record"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+
+          {filteredData.length > PAGE_SIZE && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
+        {/* Page Header */}
+        <PageHeader
         title="Data Management & System Cleanup"
         description="Inspect Cloud Firestore collection metrics, archive historical entities, and permanently purge obsolete business records with full audit safety."
         action={
@@ -974,6 +1134,7 @@ const DataManagementPage = () => {
           </>
         )}
       </div>
+      </div>
 
       {/* Single Delete Confirm Dialog */}
       <ConfirmDialog
@@ -1040,7 +1201,7 @@ const DataManagementPage = () => {
         onConfirm={handleConfirmBulkDelete}
         onCancel={() => setBulkDialogOpen(false)}
       />
-    </div>
+    </>
   );
 };
 

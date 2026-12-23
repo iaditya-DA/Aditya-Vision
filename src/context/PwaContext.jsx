@@ -24,7 +24,10 @@ function detectIsMobilePhone() {
   const ua = window.navigator.userAgent || "";
   const mobileUa = /Android|iPhone|iPod|Mobile/i.test(ua);
   const narrowScreen = window.innerWidth < 768;
-  return narrowScreen && (mobileUa || detectIsIos() || window.matchMedia("(pointer: coarse)").matches);
+  return (
+    narrowScreen &&
+    (mobileUa || detectIsIos() || window.matchMedia("(pointer: coarse)").matches)
+  );
 }
 
 function detectIsInstalled() {
@@ -67,10 +70,16 @@ export const PwaProvider = ({ children }) => {
   );
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(detectIsInstalled);
-  const [hasInstalledFlag, setHasInstalledFlag] = useState(() => readFlag(KEY_INSTALLED_FLAG));
-  const [hasIosInstalledFlag, setHasIosInstalledFlag] = useState(() => readFlag(KEY_IOS_INSTALLED_FLAG));
+  const [hasInstalledFlag, setHasInstalledFlag] = useState(() =>
+    readFlag(KEY_INSTALLED_FLAG)
+  );
+  const [hasIosInstalledFlag, setHasIosInstalledFlag] = useState(() =>
+    readFlag(KEY_IOS_INSTALLED_FLAG)
+  );
   const [relatedAppInstalled, setRelatedAppInstalled] = useState(false);
-  const [isSnoozed, setIsSnoozed] = useState(() => readDismissedUntil() > Date.now());
+  const [isSnoozed, setIsSnoozed] = useState(
+    () => readDismissedUntil() > Date.now()
+  );
   const [isPhoneViewport, setIsPhoneViewport] = useState(detectIsMobilePhone);
   const [showIosHelp, setShowIosHelp] = useState(false);
   const [popupSnoozedSession, setPopupSnoozedSession] = useState(false);
@@ -87,7 +96,10 @@ export const PwaProvider = ({ children }) => {
 
   useEffect(() => {
     let active = true;
-    if (typeof navigator !== "undefined" && typeof navigator.getInstalledRelatedApps === "function") {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.getInstalledRelatedApps === "function"
+    ) {
       navigator
         .getInstalledRelatedApps()
         .then((apps) => {

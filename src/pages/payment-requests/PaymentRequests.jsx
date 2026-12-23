@@ -14,6 +14,7 @@ import {
   X,
   Trash2,
   CheckSquare,
+  SlidersHorizontal,
 } from "lucide-react";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
@@ -25,6 +26,11 @@ import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Modal from "../../components/common/Modal";
 import Textarea from "../../components/common/Textarea";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
+import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
+import Input from "../../components/common/Input";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 import { useAuth } from "../../hooks/useAuth";
 import { usePayments } from "../../hooks/usePayments";
 import { useToast } from "../../hooks/useToast";
@@ -40,7 +46,9 @@ const PAGE_SIZE = 10;
 const PaymentRequests = () => {
   const navigate = useNavigate();
   const { user: currentUser, isSuperAdmin, hasPermission } = useAuth();
+  const { isOnline } = usePwaStatus();
   const canDeletePayments = isSuperAdmin || hasPermission("payments.delete") || hasPermission("payments");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const {
     paymentRequests = [],
     approvePaymentRequest,
@@ -296,6 +304,178 @@ const PaymentRequests = () => {
 
   return (
     <div className="space-y-6">
+      {/* =================================================================== */}
+      {/* MOBILE VIEW (< 768px) matching 25-PayRequests.png                   */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-20 space-y-3">
+        <MobileInnerHeader
+          showBack={false}
+          title="Payment Requests"
+          subtitle="Approvals for driver payouts"
+        />
+
+        {isSuperAdmin && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("requests")}
+              className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
+                activeTab === "requests"
+                  ? "bg-[#171a21] border-[#171a21] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#171a21]"
+              }`}
+            >
+              All Requests
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("approvals")}
+              className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
+                activeTab === "approvals"
+                  ? "bg-[#171a21] border-[#171a21] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#171a21]"
+              }`}
+            >
+              Pending Approvals ({pendingDrivers.length + pendingRequests.length})
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="ID, driver, delivery ref"
+            className="flex-1 h-12 px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
+          />
+          <button
+            type="button"
+            onClick={() => setMobileFilterOpen(true)}
+            aria-label="Filter payment requests"
+            className="w-12 h-12 rounded-[14px] border border-[#d5d9e0] bg-white flex items-center justify-center text-[#171a21] shrink-0 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-5 h-5" />
+          </button>
+        </div>
+
+        {(activeTab === "requests" ? filteredRequests : pendingRequests).length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+            No payment requests found.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {(activeTab === "requests" ? filteredRequests : pendingRequests).map((r) => (
+              <div
+                key={r.id}
+                onClick={() => navigate(`/payment-requests/${r.id}`)}
+                className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5 space-y-3 cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#555d6b]">{r.id}</span>
+                    <MobileStatusPill status={r.status} />
+                  </div>
+                  <div className="text-sm font-bold text-[#171a21] mt-1">
+                    {r.driverName} · {formatCurrency(r.requestedAmount)}
+                  </div>
+                  <div className="text-xs text-[#555d6b] mt-0.5">
+                    {r.deliveryReference || "—"} · Requested by {r.requestedByName || r.requestedBy || "Staff"} · {formatDate(r.requestDate)}
+                  </div>
+                </div>
+
+                {isSuperAdmin && r.status === "Pending" && (
+                  <div
+                    className="grid grid-cols-2 gap-2.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      disabled={!isOnline}
+                      onClick={() => {
+                        setRejectItem(r);
+                        setRejectReason("");
+                        setRejectError("");
+                      }}
+                      className="h-11 rounded-[14px] bg-white border border-[#f5c2c7] text-[#c62828] text-sm font-bold disabled:opacity-50 cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!isOnline}
+                      onClick={() => setApproveItem(r)}
+                      className="h-11 rounded-[14px] bg-[#171a21] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                    >
+                      Approve
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {(isSuperAdmin || hasPermission("paymentRequests")) && (
+          <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 px-4 py-2.5 bg-[#f6f7f9]/95 backdrop-blur-xs">
+            <button
+              type="button"
+              onClick={() => navigate("/payment-requests/new")}
+              className="w-full h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+              <span>New Request</span>
+            </button>
+          </div>
+        )}
+
+        <MobileFilterSheet
+          isOpen={mobileFilterOpen}
+          onClose={() => setMobileFilterOpen(false)}
+          title="Filter Payment Requests"
+          subtitle="Filter by status or date"
+          onReset={() => {
+            setStatusFilter("");
+            setDateFrom("");
+            setDateTo("");
+            setSearch("");
+            setCurrentPage(1);
+          }}
+        >
+          <Select
+            label="Status"
+            value={statusFilter}
+            placeholder=""
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Statuses" },
+              { value: "Pending", label: "Pending" },
+              { value: "Approved", label: "Approved" },
+              { value: "Rejected", label: "Rejected" },
+            ]}
+          />
+          <Input
+            label="From Date"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+          />
+          <Input
+            label="To Date"
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+          />
+        </MobileFilterSheet>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block space-y-6">
       <PageHeader
         title="Payment Requests & Approvals"
         description="Submit, review and authorize driver trip allowances and requisitions before payment."
@@ -850,6 +1030,7 @@ const PaymentRequests = () => {
         onConfirm={handleConfirmBulkDelete}
         onCancel={() => setBulkDeleteDialogOpen(false)}
       />
+      </div>
     </div>
   );
 };

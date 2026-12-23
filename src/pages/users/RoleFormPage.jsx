@@ -21,7 +21,9 @@ import {
   Square,
   ShieldCheck,
   AlertCircle,
+  Check,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 
 const RoleFormPage = () => {
   const { id } = useParams();
@@ -168,7 +170,121 @@ const RoleFormPage = () => {
   }
 
   return (
-    <FormPage
+    <>
+      {/* Mobile View */}
+      <div className="md:hidden pb-28 space-y-4">
+        <MobileInnerHeader
+          title={isEditing ? "Edit Role" : "Create Role"}
+          subtitle={isEditing ? form.name : "Custom permission preset"}
+          backTo="/users"
+        />
+
+        <form onSubmit={handleSubmit} className="px-4 space-y-4">
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                Role Name <span className="text-[#c62828]">*</span>
+              </label>
+              <input
+                type="text"
+                disabled={isSystemRole}
+                value={form.name}
+                onChange={(e) => {
+                  setForm((prev) => ({ ...prev, name: e.target.value }));
+                  setIsDirty(true);
+                }}
+                placeholder="e.g. Warehouse Supervisor"
+                className="w-full h-[50px] px-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828] disabled:bg-[#f6f7f9]"
+              />
+              {errors.name && <p className="text-xs text-[#dc2626] mt-1">{errors.name}</p>}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                Description <span className="text-[#c62828]">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={form.description}
+                onChange={(e) => {
+                  setForm((prev) => ({ ...prev, description: e.target.value }));
+                  setIsDirty(true);
+                }}
+                placeholder="Optional"
+                className="w-full p-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+              />
+              {errors.description && <p className="text-xs text-[#dc2626] mt-1">{errors.description}</p>}
+            </div>
+          </div>
+
+          {errors.permissions && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-[#c62828] font-medium">
+              {errors.permissions}
+            </div>
+          )}
+
+          {Object.entries(MODULE_PERMISSIONS).map(([modKey, mod]) => (
+            <div key={modKey} className="bg-white rounded-2xl border border-[#e5e7eb] p-4">
+              <div className="font-semibold text-sm text-[#171a21] pb-2 border-b border-[#f1f3f5]">
+                {mod.label}
+              </div>
+              <div className="divide-y divide-[#f1f3f5]">
+                {mod.permissions.map((perm) => {
+                  const checked = form.permissions.includes(perm.key);
+                  return (
+                    <button
+                      key={perm.key}
+                      type="button"
+                      onClick={() => {
+                        setForm((prev) => ({
+                          ...prev,
+                          permissions: prev.permissions.includes(perm.key)
+                            ? prev.permissions.filter((p) => p !== perm.key)
+                            : [...prev.permissions, perm.key],
+                        }));
+                        setIsDirty(true);
+                      }}
+                      className="w-full py-3 flex items-center justify-between text-left"
+                    >
+                      <span className="text-sm text-[#171a21]">{perm.label}</span>
+                      <span
+                        className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
+                          checked
+                            ? "bg-[#c62828] border-[#c62828] text-white"
+                            : "bg-white border-[#d5d9e0]"
+                        }`}
+                      >
+                        {checked && <Check className="w-4 h-4" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <div className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e5e7eb] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => (isDirty ? setShowDiscard(true) : navigate("/users"))}
+              className="flex-1 h-[52px] rounded-[16px] border border-[#d5d9e0] bg-white text-sm font-semibold text-[#171a21]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex-1 h-[52px] rounded-[16px] bg-[#c62828] text-white text-sm font-semibold disabled:opacity-50"
+            >
+              {isSubmitting ? "Saving..." : "Save Role"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block">
+        <FormPage
       title={isEditing ? `Edit Role: ${form.name}` : "Create Custom Role"}
       subtitle="Define permission bundles that can be assigned across staff members"
       backTo="/users"
@@ -388,6 +504,8 @@ const RoleFormPage = () => {
           </Button>
         </div>
       </form>
+    </FormPage>
+      </div>
 
       <ConfirmDialog
         isOpen={showDiscard}
@@ -398,7 +516,7 @@ const RoleFormPage = () => {
         message="You have unsaved changes in this role form. Discarding will revert all changes."
         confirmText="Discard Changes"
       />
-    </FormPage>
+    </>
   );
 };
 

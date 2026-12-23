@@ -7,6 +7,9 @@ import Input from "../../components/common/Input";
 import Select from "../../components/common/Select";
 import Textarea from "../../components/common/Textarea";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStepper from "../../components/mobile/MobileStepper";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 import { vehicleTypes } from "../../constants/appConstants";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -42,8 +45,10 @@ const DriverFormPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { isSuperAdmin, user } = useAuth();
+  const { isOnline } = usePwaStatus();
 
   const isEditing = Boolean(id);
+  const [mobileStep, setMobileStep] = useState(1);
   const [formData, setFormData] = useState(() => getInitialForm(null, null));
   const [errors, setErrors] = useState({});
   const [isDirty, setIsDirty] = useState(false);
@@ -122,8 +127,34 @@ const DriverFormPage = () => {
     return Object.keys(errs).length === 0;
   };
 
+  const validateMobileStep = (step) => {
+    const errs = {};
+    if (step === 1) {
+      if (!formData.name.trim()) errs.name = "Driver name is required";
+      if (!formData.mobile.trim()) errs.mobile = "Mobile number is required";
+      else if (!/^\d{10}$/.test(formData.mobile.trim())) errs.mobile = "Must be a 10-digit mobile number";
+      if (!formData.address.trim()) errs.address = "Address is required";
+      if (!formData.city.trim()) errs.city = "City is required";
+      if (!formData.pinCode.trim()) errs.pinCode = "PIN code is required";
+      else if (!/^\d{6}$/.test(formData.pinCode.trim())) errs.pinCode = "Must be a 6-digit PIN code";
+    } else if (step === 2) {
+      if (!formData.vehicleNumber.trim()) errs.vehicleNumber = "Vehicle number is required";
+    }
+    setErrors((prev) => ({ ...prev, ...errs }));
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = async () => {
-    if (!validate()) return;
+    if (!validate()) {
+      if (!formData.name.trim() || !/^\d{10}$/.test(formData.mobile.trim()) || !formData.address.trim() || !formData.city.trim() || !/^\d{6}$/.test(formData.pinCode.trim())) {
+        setMobileStep(1);
+      } else if (!formData.vehicleNumber.trim()) {
+        setMobileStep(2);
+      } else {
+        setMobileStep(3);
+      }
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -192,6 +223,212 @@ const DriverFormPage = () => {
 
   return (
     <>
+      {/* =================================================================== */}
+      {/* MOBILE 3-STEP FORM (< 768px) matching 19-21 DriverForm screens      */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-24">
+        <MobileInnerHeader
+          title={isEditing ? "Edit Driver" : "Add Driver"}
+          subtitle={`Step ${mobileStep} of 3 · ${
+            mobileStep === 1 ? "Personal" : mobileStep === 2 ? "Vehicle" : "Bank"
+          }`}
+          onBack={handleCancel}
+        />
+
+        <MobileStepper
+          steps={["Personal", "Vehicle", "Bank"]}
+          currentStep={mobileStep}
+        />
+
+        {mobileStep === 1 && (
+          <div className="space-y-3.5">
+            <Input
+              label="Full Name"
+              value={formData.name}
+              onChange={(e) => update("name", e.target.value)}
+              error={errors.name}
+              required
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Mobile"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                value={formData.mobile}
+                onChange={(e) => update("mobile", e.target.value)}
+                placeholder="10-digit"
+                error={errors.mobile}
+                required
+              />
+              <Input
+                label="Alternate"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                value={formData.alternateMobile}
+                onChange={(e) => update("alternateMobile", e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+            <Textarea
+              label="Address"
+              value={formData.address}
+              onChange={(e) => update("address", e.target.value)}
+              error={errors.address}
+              rows={3}
+              required
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="City"
+                value={formData.city}
+                onChange={(e) => update("city", e.target.value)}
+                error={errors.city}
+                required
+              />
+              <Input
+                label="State"
+                value={formData.state}
+                onChange={(e) => update("state", e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+            <Input
+              label="PIN Code"
+              type="tel"
+              inputMode="numeric"
+              maxLength={6}
+              value={formData.pinCode}
+              onChange={(e) => update("pinCode", e.target.value)}
+              placeholder="6-digit"
+              error={errors.pinCode}
+              required
+            />
+          </div>
+        )}
+
+        {mobileStep === 2 && (
+          <div className="space-y-3.5">
+            <Select
+              label="Vehicle Type"
+              value={formData.vehicleType}
+              placeholder=""
+              onChange={(e) => update("vehicleType", e.target.value)}
+              options={vehicleTypes}
+              required
+            />
+            <Input
+              label="Vehicle Number"
+              value={formData.vehicleNumber}
+              onChange={(e) => update("vehicleNumber", e.target.value)}
+              placeholder="e.g. BR-01-GB-4592"
+              error={errors.vehicleNumber}
+              required
+            />
+            <Textarea
+              label="Operational Notes"
+              value={formData.notes}
+              onChange={(e) => update("notes", e.target.value)}
+              placeholder="Optional"
+              rows={3}
+            />
+          </div>
+        )}
+
+        {mobileStep === 3 && (
+          <div className="space-y-3.5">
+            {isSuperAdmin ? (
+              <>
+                <Input
+                  label="Account Holder Name"
+                  value={formData.accountHolderName}
+                  onChange={(e) => update("accountHolderName", e.target.value)}
+                />
+                <Input
+                  label="Bank Name"
+                  value={formData.bankName}
+                  onChange={(e) => update("bankName", e.target.value)}
+                />
+                <Input
+                  label="Account Number"
+                  inputMode="numeric"
+                  value={formData.accountNumber}
+                  onChange={(e) => update("accountNumber", e.target.value)}
+                  error={errors.accountNumber}
+                  required
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    label="IFSC Code"
+                    value={formData.ifscCode}
+                    onChange={(e) => update("ifscCode", e.target.value)}
+                    error={errors.ifscCode}
+                    required
+                  />
+                  <Input
+                    label="Branch Name"
+                    value={formData.branchName}
+                    onChange={(e) => update("branchName", e.target.value)}
+                  />
+                </div>
+                <Input
+                  label="UPI ID"
+                  value={formData.upiId}
+                  onChange={(e) => update("upiId", e.target.value)}
+                  placeholder="Optional"
+                />
+              </>
+            ) : (
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 text-xs text-[#555d6b]">
+                Sensitive banking details are protected and only accessible by Super Admin. Tap Register Driver to submit for approval.
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (mobileStep === 1) handleCancel();
+              else setMobileStep((s) => s - 1);
+            }}
+            className="h-[52px] rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-[15px] font-bold cursor-pointer"
+          >
+            {mobileStep === 1 ? "Cancel" : "Back"}
+          </button>
+
+          {mobileStep < 3 ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (validateMobileStep(mobileStep)) {
+                  setMobileStep((s) => s + 1);
+                }
+              }}
+              className="h-[52px] rounded-2xl bg-[#171a21] text-white text-[15px] font-bold cursor-pointer"
+            >
+              Next
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting || !isOnline}
+              className="h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{isEditing ? "Save Driver" : "Register Driver"}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block">
       <FormPage
         title={isEditing ? `Edit Driver (${id})` : "Add New Fleet Driver"}
         backTo="/drivers"
@@ -383,12 +620,13 @@ const DriverFormPage = () => {
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || !isOnline}
           className="px-6 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-sm font-semibold shadow-xs transition-colors flex items-center gap-2 disabled:opacity-50"
         >
           {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
           <span>{isEditing ? "Save Driver Profile" : "Register Driver"}</span>
         </button>
+      </div>
       </div>
 
       <ConfirmDialog

@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { PwaContext } from "../context/PwaContext";
+import { PwaContext } from "../context/pwaContextDef";
 
 export function usePwaStatus() {
   return useContext(PwaContext);

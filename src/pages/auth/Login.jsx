@@ -160,7 +160,7 @@ const Login = () => {
                   if (localError) setLocalError("");
                 }}
                 placeholder="Enter mobile number"
-                className={`w-full h-11 px-3.5 rounded-r-lg text-sm bg-white border transition-colors outline-none placeholder:text-gray-400 font-sans ${
+                className={`w-full h-[50px] md:h-11 px-3.5 rounded-r-[14px] md:rounded-r-lg text-base md:text-sm bg-white border transition-colors outline-none placeholder:text-gray-400 font-sans ${
                   errors.mobile
                     ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]"
                     : "border-[#E5E7EB] focus:border-[#E53935] focus:ring-1 focus:ring-[#E53935]"

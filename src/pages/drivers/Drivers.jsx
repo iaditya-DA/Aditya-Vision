@@ -17,6 +17,8 @@ import {
   Trash2,
   CheckSquare,
   X,
+  SlidersHorizontal,
+  Plus,
 } from "lucide-react";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
@@ -27,6 +29,10 @@ import Pagination from "../../components/common/Pagination";
 import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Modal from "../../components/common/Modal";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
+import MobileCardSkeleton from "../../components/mobile/MobileCardSkeleton";
+import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
 import { vehicleTypes } from "../../constants/appConstants";
 import { useToast } from "../../hooks/useToast";
 import { useAuth } from "../../hooks/useAuth";
@@ -85,6 +91,7 @@ const Drivers = () => {
   const canAddDriver = isSuperAdmin || hasPermission("drivers");
   const canViewBankDetails = isSuperAdmin || hasPermission("drivers.viewBankDetails");
   const canExportBankDetails = isSuperAdmin || hasPermission("drivers.exportBankDetails");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Bank details view modal state
   const [bankModalOpen, setBankModalOpen] = useState(false);
@@ -544,6 +551,152 @@ const Drivers = () => {
 
   return (
     <div className="space-y-6">
+      {/* =================================================================== */}
+      {/* MOBILE VIEW (< 768px) matching 18-Drivers.png                       */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-20 space-y-3">
+        <MobileInnerHeader
+          showBack={false}
+          title="Fleet Drivers"
+          subtitle="Exports: CSV, Excel, PDF"
+        />
+
+        <div className="flex items-center gap-2">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Name, ID, mobile, vehicle, city"
+            className="flex-1 h-12 px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
+          />
+          <button
+            type="button"
+            onClick={() => setMobileFilterOpen(true)}
+            aria-label="Filter drivers"
+            className="w-12 h-12 rounded-[14px] border border-[#d5d9e0] bg-white flex items-center justify-center text-[#171a21] shrink-0 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {["", "Active", "Pending Approval", "Inactive"].map((st) => (
+            <button
+              key={st || "all"}
+              type="button"
+              onClick={() => {
+                setStatusFilter(st);
+                setCurrentPage(1);
+              }}
+              className={`shrink-0 h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
+                statusFilter === st
+                  ? "bg-[#171a21] border-[#171a21] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#171a21]"
+              }`}
+            >
+              {st || "All"}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <MobileCardSkeleton count={4} />
+        ) : filteredDrivers.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+            No drivers found.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredDrivers.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => navigate(`/drivers/${d.id}`)}
+                className="w-full text-left bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3 active:bg-gray-50 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-[#171a21] truncate">
+                    {d.name}
+                  </span>
+                  <MobileStatusPill status={d.status} />
+                </div>
+                <div className="text-xs text-[#555d6b] mt-1 truncate">
+                  {d.code || d.id} · {d.vehicleType}
+                </div>
+                <div className="text-xs text-[#555d6b] mt-0.5 truncate">
+                  {d.mobile} · {d.vehicleNumber} · {d.city}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 px-4 py-2.5 bg-[#f6f7f9]/95 backdrop-blur-xs grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => handleExport("csv")}
+            className="h-[52px] rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export</span>
+          </button>
+          {canAddDriver && (
+            <button
+              type="button"
+              onClick={() => navigate("/drivers/new")}
+              className="h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Driver</span>
+            </button>
+          )}
+        </div>
+
+        <MobileFilterSheet
+          isOpen={mobileFilterOpen}
+          onClose={() => setMobileFilterOpen(false)}
+          title="Filter Drivers"
+          subtitle="Filter by status or vehicle"
+          onReset={() => {
+            setStatusFilter("");
+            setVehicleFilter("");
+            setSearchQuery("");
+            setCurrentPage(1);
+          }}
+        >
+          <Select
+            label="Status"
+            value={statusFilter}
+            placeholder=""
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Statuses" },
+              { value: "Active", label: "Active" },
+              { value: "Pending Approval", label: "Pending Approval" },
+              { value: "Inactive", label: "Inactive" },
+            ]}
+          />
+          <Select
+            label="Vehicle Type"
+            value={vehicleFilter}
+            placeholder=""
+            onChange={(e) => setVehicleFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Vehicles" },
+              ...vehicleTypes.map((v) => ({ value: v, label: v })),
+            ]}
+          />
+        </MobileFilterSheet>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block space-y-6">
       <PageHeader
         title="Fleet Drivers"
         description="Internal delivery personnel roster, vehicles, and payment ledgers"
@@ -910,6 +1063,7 @@ const Drivers = () => {
         onConfirm={handleConfirmBulkDelete}
         onCancel={() => setBulkDeleteDialogOpen(false)}
       />
+      </div>
     </div>
   );
 };

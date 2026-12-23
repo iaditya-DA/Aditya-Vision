@@ -17,6 +17,9 @@ import Select from "../../components/common/Select";
 import Textarea from "../../components/common/Textarea";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import AccessDenied from "../AccessDenied";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStepper from "../../components/mobile/MobileStepper";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 import { deliveryCategories } from "../../constants/appConstants";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -56,8 +59,10 @@ const DeliveryFormPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { user, isSuperAdmin } = useAuth();
+  const { isOnline } = usePwaStatus();
 
   const isEditing = Boolean(id);
+  const [mobileStep, setMobileStep] = useState(1);
   const [formData, setFormData] = useState(() => getInitialForm(null));
   const [errors, setErrors] = useState({});
   const [isDirty, setIsDirty] = useState(false);
@@ -247,7 +252,17 @@ const DeliveryFormPage = () => {
   };
 
   const handleSubmit = async () => {
-    if (!validate()) return;
+    if (!validate()) {
+      // Jump to first step with an error on mobile
+      if (!formData.customerName.trim() || !/^\d{10}$/.test(formData.customerMobile.trim()) || !formData.city.trim() || !/^\d{6}$/.test(formData.pinCode.trim())) {
+        setMobileStep(1);
+      } else if (!formData.productName.trim() || !formData.invoiceNumber.trim()) {
+        setMobileStep(2);
+      } else {
+        setMobileStep(3);
+      }
+      return;
+    }
     if (uploading) {
       toast.warning("Please wait for product photo upload to complete.");
       return;
@@ -308,6 +323,23 @@ const DeliveryFormPage = () => {
     }
   };
 
+  const validateMobileStep = (step) => {
+    const errs = {};
+    if (step === 1) {
+      if (!formData.customerName.trim()) errs.customerName = "Customer name is required";
+      if (!formData.customerMobile.trim()) errs.customerMobile = "Customer mobile is required";
+      else if (!/^\d{10}$/.test(formData.customerMobile.trim())) errs.customerMobile = "Must be a 10-digit mobile number";
+      if (!formData.city.trim()) errs.city = "Destination city is required";
+      if (!formData.pinCode.trim()) errs.pinCode = "PIN code is required";
+      else if (!/^\d{6}$/.test(formData.pinCode.trim())) errs.pinCode = "Must be a 6-digit PIN code";
+    } else if (step === 2) {
+      if (!formData.productName.trim()) errs.productName = "Product name is required";
+      if (!formData.invoiceNumber.trim()) errs.invoiceNumber = "Invoice number is required";
+    }
+    setErrors((prev) => ({ ...prev, ...errs }));
+    return Object.keys(errs).length === 0;
+  };
+
   const handleCancel = () => {
     if (isDirty) {
       setShowDiscard(true);
@@ -332,6 +364,261 @@ const DeliveryFormPage = () => {
 
   return (
     <>
+      {/* =================================================================== */}
+      {/* MOBILE 3-STEP FORM (< 768px) matching 13-15 DeliveryForm screens    */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-24">
+        <MobileInnerHeader
+          title={isEditing ? "Edit Delivery" : "New Delivery"}
+          subtitle={`Step ${mobileStep} of 3 · ${
+            mobileStep === 1 ? "Customer" : mobileStep === 2 ? "Product" : "Dispatch"
+          }`}
+          onBack={handleCancel}
+        />
+
+        <MobileStepper
+          steps={["Customer", "Product", "Dispatch"]}
+          currentStep={mobileStep}
+        />
+
+        {mobileStep === 1 && (
+          <div className="space-y-3.5">
+            <Input
+              label="Customer Name"
+              value={formData.customerName}
+              onChange={(e) => update("customerName", e.target.value)}
+              error={errors.customerName}
+              required
+            />
+            <Input
+              label="Customer Mobile"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={formData.customerMobile}
+              onChange={(e) => update("customerMobile", e.target.value)}
+              placeholder="10-digit"
+              error={errors.customerMobile}
+              required
+            />
+            <Input
+              label="Alternate Mobile"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={formData.alternateMobile}
+              onChange={(e) => update("alternateMobile", e.target.value)}
+              placeholder="Optional"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Destination City"
+                value={formData.city}
+                onChange={(e) => update("city", e.target.value)}
+                error={errors.city}
+                required
+              />
+              <Input
+                label="PIN Code"
+                type="tel"
+                inputMode="numeric"
+                maxLength={6}
+                value={formData.pinCode}
+                onChange={(e) => update("pinCode", e.target.value)}
+                placeholder="6-digit"
+                error={errors.pinCode}
+                required
+              />
+            </div>
+          </div>
+        )}
+
+        {mobileStep === 2 && (
+          <div className="space-y-3.5">
+            <Input
+              label="Product Name"
+              value={formData.productName}
+              onChange={(e) => update("productName", e.target.value)}
+              error={errors.productName}
+              required
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Select
+                label="Category"
+                value={formData.category}
+                placeholder=""
+                onChange={(e) => update("category", e.target.value)}
+                options={deliveryCategories}
+                required
+              />
+              <Input
+                label="Quantity"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={formData.quantity}
+                onChange={(e) => update("quantity", e.target.value)}
+                required
+              />
+            </div>
+            <Input
+              label="Invoice Number"
+              value={formData.invoiceNumber}
+              onChange={(e) => update("invoiceNumber", e.target.value)}
+              error={errors.invoiceNumber}
+              required
+            />
+            <div>
+              <label className="block text-xs font-semibold text-[#202124] mb-1.5">
+                Product Photo (Optional)
+              </label>
+              {formData.image?.url ? (
+                <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3 flex items-center gap-3">
+                  <img
+                    src={thumbUrl(formData.image.url, 120)}
+                    alt="Product"
+                    className="w-16 h-16 rounded-xl object-cover"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-bold text-[#171a21] truncate">
+                      {fileMeta?.name || "Uploaded photo"}
+                    </div>
+                    <div className="text-[11px] text-[#555d6b]">
+                      {fileMeta?.size || "Ready"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="w-11 h-11 rounded-xl flex items-center justify-center text-[#c62828]"
+                    aria-label="Remove photo"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full min-h-[120px] rounded-2xl border-2 border-dashed border-[#d5d9e0] bg-white px-4 py-6 text-center text-xs text-[#555d6b] flex flex-col items-center justify-center gap-2"
+                >
+                  <Camera className="w-6 h-6 text-[#555d6b]" />
+                  <span>
+                    {uploading
+                      ? `Uploading... ${uploadProgress}%`
+                      : "Product photo · camera or upload (max 5 MB)"}
+                  </span>
+                </button>
+              )}
+              {uploadError && (
+                <p className="mt-1 text-xs text-[#c62828]">{uploadError}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {mobileStep === 3 && (
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Distance (KM)"
+                type="number"
+                inputMode="decimal"
+                value={formData.distanceKm}
+                onChange={(e) => update("distanceKm", e.target.value)}
+                error={errors.distanceKm}
+                required
+              />
+              <Input
+                label="Delivery Date"
+                type="date"
+                value={formData.deliveryDate}
+                onChange={(e) => update("deliveryDate", e.target.value)}
+                error={errors.deliveryDate}
+                required
+              />
+            </div>
+            <Select
+              label="Assigned Driver"
+              value={formData.driverId}
+              placeholder="Unassigned"
+              onChange={(e) => update("driverId", e.target.value)}
+              options={activeDrivers.map((d) => ({
+                value: d.id,
+                label: `${d.name} (${d.vehicleNumber || d.code || d.id})`,
+              }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Charges (₹)"
+                type="number"
+                inputMode="numeric"
+                value={formData.deliveryCharges}
+                onChange={(e) => update("deliveryCharges", e.target.value)}
+                error={errors.deliveryCharges}
+                required
+              />
+              <Input
+                label="Additional (₹)"
+                type="number"
+                inputMode="numeric"
+                value={formData.additionalCharges}
+                onChange={(e) => update("additionalCharges", e.target.value)}
+              />
+            </div>
+            <Textarea
+              label="Notes"
+              value={formData.notes}
+              onChange={(e) => update("notes", e.target.value)}
+              placeholder="Optional"
+              rows={3}
+            />
+          </div>
+        )}
+
+        {/* Fixed Bottom Bar for 3-Step Form */}
+        <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (mobileStep === 1) handleCancel();
+              else setMobileStep((s) => s - 1);
+            }}
+            className="h-[52px] rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-[15px] font-bold cursor-pointer"
+          >
+            {mobileStep === 1 ? "Cancel" : "Back"}
+          </button>
+
+          {mobileStep < 3 ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (validateMobileStep(mobileStep)) {
+                  setMobileStep((s) => s + 1);
+                }
+              }}
+              className="h-[52px] rounded-2xl bg-[#171a21] text-white text-[15px] font-bold cursor-pointer"
+            >
+              Next
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting || uploading || !isOnline}
+              className="h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{isEditing ? "Save Changes" : "Create Delivery"}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block">
       <FormPage
         title={isEditing ? `Edit Delivery (${id})` : "Create New Delivery"}
         backTo="/deliveries"
@@ -673,12 +960,13 @@ const DeliveryFormPage = () => {
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={isSubmitting || uploading}
+          disabled={isSubmitting || uploading || !isOnline}
           className="px-6 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-sm font-semibold shadow-xs transition-colors flex items-center gap-2 disabled:opacity-50 cursor-pointer"
         >
           {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
           <span>{isEditing ? "Update Delivery" : "Schedule Delivery"}</span>
         </button>
+      </div>
       </div>
 
       <ConfirmDialog
