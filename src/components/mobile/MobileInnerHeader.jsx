@@ -11,9 +11,23 @@ const MobileInnerHeader = ({
   subtitle = "",
   showBack = true,
   onBack = null,
+  backTo = null,
+  fallbackTo = "/dashboard",
   rightAction = null,
 }) => {
   const navigate = useNavigate();
+
+  const handleBackClick = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (window.history.state && typeof window.history.state.idx === "number" && window.history.state.idx > 0) {
+      navigate(-1);
+      return;
+    }
+    navigate(backTo || fallbackTo, { replace: true });
+  };
 
   const hasSide = showBack || Boolean(rightAction);
 
@@ -24,7 +38,7 @@ const MobileInnerHeader = ({
           {showBack && (
             <button
               type="button"
-              onClick={() => (onBack ? onBack() : navigate(-1))}
+              onClick={handleBackClick}
               className="w-11 h-11 rounded-full bg-white text-[#171a21] flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
               aria-label="Go back"
             >

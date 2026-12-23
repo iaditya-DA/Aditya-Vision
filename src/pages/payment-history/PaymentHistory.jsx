@@ -24,13 +24,14 @@ import { useAuth } from "../../hooks/useAuth";
 import { usePayments } from "../../hooks/usePayments";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { getDriversPaged } from "../../services/driverService";
+import { getSwrCache, setSwrCache } from "../../utils/swrCache";
 
 const PAGE_SIZE = 10;
 const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Other"];
 
 const PaymentHistory = () => {
   const navigate = useNavigate();
-  const { hasPermission, isSuperAdmin } = useAuth();
+  const { user: currentUser, hasPermission, isSuperAdmin } = useAuth();
   const { paymentHistory } = usePayments();
   const payments = useMemo(() => Array.isArray(paymentHistory) ? paymentHistory : [], [paymentHistory]);
 
@@ -44,14 +45,21 @@ const PaymentHistory = () => {
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const loadDrivers = useCallback(async () => {
+    const uid = currentUser?.uid || currentUser?.id;
+    const cached = getSwrCache(uid, "paymentHistory_drivers");
+    if (cached?.data) {
+      setDrivers(cached.data);
+    }
     try {
       const res = await getDriversPaged({ pageSize: 100 });
-      setDrivers(res.drivers || []);
+      const list = res.drivers || [];
+      setDrivers(list);
+      setSwrCache(uid, "paymentHistory_drivers", list);
     } catch (err) {
       console.warn("Failed to load drivers in PaymentHistory:", err);
-      setDrivers([]);
+      if (!cached?.data) setDrivers([]);
     }
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -254,7 +262,7 @@ const PaymentHistory = () => {
       {/* =================================================================== */}
       <div className="md:hidden pb-20 space-y-3">
         <MobileInnerHeader
-          showBack={false}
+          fallbackTo="/dashboard"
           title="Payment History"
           subtitle="Disbursements and driver ledger"
         />
@@ -263,22 +271,20 @@ const PaymentHistory = () => {
           <button
             type="button"
             onClick={() => setActiveTab("transactions")}
-            className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
-              activeTab === "transactions"
+            className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${activeTab === "transactions"
                 ? "bg-[#171a21] border-[#171a21] text-white"
                 : "bg-white border-[#e5e7eb] text-[#171a21]"
-            }`}
+              }`}
           >
             Transactions
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("ledger")}
-            className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
-              activeTab === "ledger"
+            className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${activeTab === "ledger"
                 ? "bg-[#171a21] border-[#171a21] text-white"
                 : "bg-white border-[#e5e7eb] text-[#171a21]"
-            }`}
+              }`}
           >
             Driver Ledger
           </button>
@@ -425,167 +431,166 @@ const PaymentHistory = () => {
       {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
       {/* =================================================================== */}
       <div className="hidden md:block">
-      <PageHeader
-        title="Payment History"
-        description="Record of actual payouts made to drivers across all payment modes."
-        action={
-          (isSuperAdmin || hasPermission("paymentHistory")) && (
-            <Button
-              variant="primary"
-              icon={Plus}
-              onClick={() => navigate("/payment-history/new")}
-            >
-              Record Payment
-            </Button>
-          )
-        }
-      />
-
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 bg-gray-100 rounded-xl w-fit mb-5">
-        {[
-          { key: "transactions", label: "Transactions", icon: Wallet },
-          { key: "ledger", label: "Driver Ledger", icon: Users },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-all ${
-              activeTab === tab.key
-                ? "bg-white text-[#E53935] shadow-xs"
-                : "text-[#6B7280] hover:text-[#202124]"
-            }`}
-          >
-            <tab.icon className="w-4 h-4" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === "transactions" && (
-        <>
-          {/* Filters */}
-          <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 mb-5 flex flex-wrap gap-3">
-            <SearchBar
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setCurrentPage(1);
-              }}
-              placeholder="Search by driver, ID, UTR..."
-              className="flex-1 min-w-48"
-            />
-            <Select
-              value={modeFilter}
-              onChange={(e) => {
-                setModeFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              options={PAYMENT_MODES}
-              placeholder="All Modes"
-              className="w-40"
-            />
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="h-9 px-3 text-sm rounded-lg border border-[#E5E7EB] text-[#202124] focus:outline-none focus:border-[#E53935] focus:ring-1 focus:ring-[#E53935]"
-            />
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="h-9 px-3 text-sm rounded-lg border border-[#E5E7EB] text-[#202124] focus:outline-none focus:border-[#E53935] focus:ring-1 focus:ring-[#E53935]"
-            />
-            {(search || modeFilter || dateFrom || dateTo) && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                Reset
-              </Button>
-            )}
-          </div>
-
-          <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
-            <DataTable columns={columns} data={paginated} keyField="id" />
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalItems={filtered.length}
-              pageSize={PAGE_SIZE}
-              onPageChange={handlePageChange}
-              className="px-4 border-t border-[#E5E7EB]"
-            />
-          </div>
-        </>
-      )}
-
-      {activeTab === "ledger" && (
-        <div>
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-amber-800">
-              Ledger balances are based on mock data from driver records. In
-              production these will reflect live transaction data.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-            {[
-              {
-                label: "Total Earnings",
-                val: ledgerData.reduce((s, d) => s + d.totalEarnings, 0),
-                icon: TrendingUp,
-                color: "text-[#202124]",
-              },
-              {
-                label: "Total Paid Out",
-                val: ledgerData.reduce((s, d) => s + d.totalPaid, 0),
-                icon: Wallet,
-                color: "text-emerald-700",
-              },
-              {
-                label: "Total Outstanding",
-                val: ledgerData.reduce((s, d) => s + d.outstandingBalance, 0),
-                icon: AlertTriangle,
-                color: "text-[#DC2626]",
-              },
-              {
-                label: "Total Advances",
-                val: ledgerData.reduce((s, d) => s + d.advance, 0),
-                icon: Users,
-                color: "text-blue-700",
-              },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="bg-white rounded-xl border border-[#E5E7EB] px-4 py-4"
+        <PageHeader
+          title="Payment History"
+          description="Record of actual payouts made to drivers across all payment modes."
+          action={
+            (isSuperAdmin || hasPermission("paymentHistory")) && (
+              <Button
+                variant="primary"
+                icon={Plus}
+                onClick={() => navigate("/payment-history/new")}
               >
-                <div className="flex items-center gap-2 mb-1">
-                  <card.icon className="w-4 h-4 text-[#6B7280]" />
-                  <span className="text-xs text-[#6B7280] font-medium">
-                    {card.label}
-                  </span>
-                </div>
-                <div className={`text-xl font-bold ${card.color}`}>
-                  {formatCurrency(card.val)}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
-            <DataTable
-              columns={ledgerColumns}
-              data={ledgerData}
-              keyField="driverId"
-            />
-          </div>
+                Record Payment
+              </Button>
+            )
+          }
+        />
+
+        {/* Tabs */}
+        <div className="flex gap-1 p-1 bg-gray-100 rounded-xl w-fit mb-5">
+          {[
+            { key: "transactions", label: "Transactions", icon: Wallet },
+            { key: "ledger", label: "Driver Ledger", icon: Users },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-all ${activeTab === tab.key
+                  ? "bg-white text-[#E53935] shadow-xs"
+                  : "text-[#6B7280] hover:text-[#202124]"
+                }`}
+            >
+              <tab.icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          ))}
         </div>
-      )}
+
+        {activeTab === "transactions" && (
+          <>
+            {/* Filters */}
+            <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 mb-5 flex flex-wrap gap-3">
+              <SearchBar
+                value={search}
+                onChange={(v) => {
+                  setSearch(v);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search by driver, ID, UTR..."
+                className="flex-1 min-w-48"
+              />
+              <Select
+                value={modeFilter}
+                onChange={(e) => {
+                  setModeFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                options={PAYMENT_MODES}
+                placeholder="All Modes"
+                className="w-40"
+              />
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-9 px-3 text-sm rounded-lg border border-[#E5E7EB] text-[#202124] focus:outline-none focus:border-[#E53935] focus:ring-1 focus:ring-[#E53935]"
+              />
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-9 px-3 text-sm rounded-lg border border-[#E5E7EB] text-[#202124] focus:outline-none focus:border-[#E53935] focus:ring-1 focus:ring-[#E53935]"
+              />
+              {(search || modeFilter || dateFrom || dateTo) && (
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  Reset
+                </Button>
+              )}
+            </div>
+
+            <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
+              <DataTable columns={columns} data={paginated} keyField="id" />
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filtered.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={handlePageChange}
+                className="px-4 border-t border-[#E5E7EB]"
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === "ledger" && (
+          <div>
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+              <p className="text-sm text-amber-800">
+                Ledger balances are based on mock data from driver records. In
+                production these will reflect live transaction data.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+              {[
+                {
+                  label: "Total Earnings",
+                  val: ledgerData.reduce((s, d) => s + d.totalEarnings, 0),
+                  icon: TrendingUp,
+                  color: "text-[#202124]",
+                },
+                {
+                  label: "Total Paid Out",
+                  val: ledgerData.reduce((s, d) => s + d.totalPaid, 0),
+                  icon: Wallet,
+                  color: "text-emerald-700",
+                },
+                {
+                  label: "Total Outstanding",
+                  val: ledgerData.reduce((s, d) => s + d.outstandingBalance, 0),
+                  icon: AlertTriangle,
+                  color: "text-[#DC2626]",
+                },
+                {
+                  label: "Total Advances",
+                  val: ledgerData.reduce((s, d) => s + d.advance, 0),
+                  icon: Users,
+                  color: "text-blue-700",
+                },
+              ].map((card) => (
+                <div
+                  key={card.label}
+                  className="bg-white rounded-xl border border-[#E5E7EB] px-4 py-4"
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <card.icon className="w-4 h-4 text-[#6B7280]" />
+                    <span className="text-xs text-[#6B7280] font-medium">
+                      {card.label}
+                    </span>
+                  </div>
+                  <div className={`text-xl font-bold ${card.color}`}>
+                    {formatCurrency(card.val)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
+              <DataTable
+                columns={ledgerColumns}
+                data={ledgerData}
+                keyField="driverId"
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

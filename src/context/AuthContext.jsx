@@ -14,6 +14,7 @@ import {
 } from "../services/authService";
 import { ensureDefaultRoles, ALL_PERMISSIONS } from "../services/roleService";
 import { ensureDefaultSettings } from "../services/settingsService";
+import { clearAllSwrCache } from "../utils/swrCache";
 import { Loader2 } from "lucide-react";
 
 export const AuthProvider = ({ children }) => {
@@ -25,6 +26,7 @@ export const AuthProvider = ({ children }) => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setAuthError("");
       if (!fbUser) {
+        clearAllSwrCache();
         setUser(null);
         setLoading(false);
         return;
@@ -181,6 +183,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    clearAllSwrCache();
     await logoutUser();
     setUser(null);
   };

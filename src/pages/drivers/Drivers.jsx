@@ -33,6 +33,8 @@ import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import MobileCardSkeleton from "../../components/mobile/MobileCardSkeleton";
 import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
+import StaleRefreshNotice from "../../components/common/StaleRefreshNotice";
+import { getSwrCache, setSwrCache } from "../../utils/swrCache";
 import { vehicleTypes } from "../../constants/appConstants";
 import { useToast } from "../../hooks/useToast";
 import { useAuth } from "../../hooks/useAuth";
@@ -98,9 +100,21 @@ const Drivers = () => {
   const [selectedDriverBank, setSelectedDriverBank] = useState(null);
   const [loadingBankDoc, setLoadingBankDoc] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [refreshStale, setRefreshStale] = useState(false);
 
   const loadDrivers = useCallback(async () => {
-    setLoading(true);
+    const uid = currentUser?.uid || currentUser?.id;
+    const cacheKey = `drivers:${statusFilter}:${vehicleFilter}`;
+    const cached = getSwrCache(uid, cacheKey);
+    const hasCached = Boolean(cached?.data);
+    if (hasCached) {
+      setDrivers(cached.data);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setRefreshStale(false);
+
     try {
       const result = await getDriversPaged({
         status: statusFilter,
@@ -108,13 +122,18 @@ const Drivers = () => {
         pageSize: 100,
       });
       setDrivers(result.drivers);
+      setSwrCache(uid, cacheKey, result.drivers);
     } catch (err) {
-      console.error(err);
-      toast.error("Could not load drivers roster");
+      console.error("Drivers load error:", err?.code, err?.message, err);
+      if (hasCached) {
+        setRefreshStale(true);
+      } else {
+        toast.error("Could not load drivers roster");
+      }
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, vehicleFilter, toast]);
+  }, [statusFilter, vehicleFilter, toast, currentUser]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -556,10 +575,12 @@ const Drivers = () => {
       {/* =================================================================== */}
       <div className="md:hidden pb-20 space-y-3">
         <MobileInnerHeader
-          showBack={false}
+          fallbackTo="/dashboard"
           title="Fleet Drivers"
           subtitle="Exports: CSV, Excel, PDF"
         />
+
+        <StaleRefreshNotice visible={refreshStale} onRetry={loadDrivers} />
 
         <div className="flex items-center gap-2">
           <input

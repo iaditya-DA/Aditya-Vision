@@ -28,6 +28,8 @@ import {
 import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
+import StaleRefreshNotice from "../../components/common/StaleRefreshNotice";
+import { getSwrCache, setSwrCache } from "../../utils/swrCache";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
 import SearchBar from "../../components/common/SearchBar";
@@ -70,6 +72,7 @@ const UsersStaff = () => {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshStale, setRefreshStale] = useState(false);
 
   // Users Tab Filters
   const [search, setSearch] = useState("");
@@ -83,18 +86,34 @@ const UsersStaff = () => {
   const [deleteRoleDialog, setDeleteRoleDialog] = useState({ open: false, role: null });
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    const uid = currentUser?.uid || currentUser?.id;
+    const cached = getSwrCache(uid, "users_staff");
+    const hasCached = Boolean(cached?.data);
+    if (hasCached) {
+      setUsers(cached.data.users || []);
+      setRoles(cached.data.roles || []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setRefreshStale(false);
+
     try {
       const [uList, rList] = await Promise.all([getUsers(), getRoles()]);
       setUsers(uList);
       setRoles(rList);
+      setSwrCache(uid, "users_staff", { users: uList, roles: rList });
     } catch (err) {
       console.error("Error loading user management data:", err);
-      toast.error("Could not load users and roles");
+      if (hasCached) {
+        setRefreshStale(true);
+      } else {
+        toast.error("Could not load users and roles");
+      }
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -421,6 +440,7 @@ const UsersStaff = () => {
       {/* Mobile View */}
       <div className="md:hidden space-y-4 pb-6">
         <MobileInnerHeader
+          fallbackTo="/dashboard"
           title="Users & Staff"
           subtitle={`${stats.total} accounts · ${roles.length} roles`}
           right={
@@ -447,7 +467,8 @@ const UsersStaff = () => {
         />
 
         {/* Tabs */}
-        <div className="px-4">
+        <div className="px-4 space-y-2.5">
+          <StaleRefreshNotice visible={refreshStale} onRetry={loadData} />
           <div className="bg-white rounded-2xl p-1 border border-[#e5e7eb] flex gap-1">
             <button
               type="button"

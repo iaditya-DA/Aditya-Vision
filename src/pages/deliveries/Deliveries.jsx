@@ -21,6 +21,8 @@ import { useToast } from "../../hooks/useToast";
 import { getDeliveriesPaged } from "../../services/deliveryService";
 import { getActiveDrivers } from "../../services/driverService";
 import { deleteDelivery, deleteDeliveriesBulk } from "../../services/deleteService";
+import StaleRefreshNotice from "../../components/common/StaleRefreshNotice";
+import { getSwrCache, setSwrCache } from "../../utils/swrCache";
 
 const Deliveries = () => {
   const toast = useToast();
@@ -35,6 +37,7 @@ const Deliveries = () => {
 
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshStale, setRefreshStale] = useState(false);
   const [activeDrivers, setActiveDrivers] = useState([]);
 
   // Selection & Delete State
@@ -56,7 +59,19 @@ const Deliveries = () => {
   const pageSize = 10;
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    const uid = currentUser?.uid || currentUser?.id;
+    const cacheKey = `deliveries:${statusFilter}:${paymentStatusFilter}:${driverFilter}:${startDate}:${endDate}`;
+    const cached = getSwrCache(uid, cacheKey);
+    const hasCached = Boolean(cached?.data);
+    if (hasCached) {
+      setDeliveries(cached.data.deliveries || []);
+      setActiveDrivers(cached.data.activeDrivers || []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setRefreshStale(false);
+
     try {
       const [delResult, driversList] = await Promise.all([
         getDeliveriesPaged({
@@ -71,13 +86,21 @@ const Deliveries = () => {
       ]);
       setDeliveries(delResult.deliveries);
       setActiveDrivers(driversList);
+      setSwrCache(uid, cacheKey, {
+        deliveries: delResult.deliveries,
+        activeDrivers: driversList,
+      });
     } catch (err) {
       console.warn("Deliveries load error:", err);
-      toast.error("Could not load deliveries");
+      if (hasCached) {
+        setRefreshStale(true);
+      } else {
+        toast.error("Could not load deliveries");
+      }
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, paymentStatusFilter, driverFilter, startDate, endDate, toast]);
+  }, [statusFilter, paymentStatusFilter, driverFilter, startDate, endDate, toast, currentUser]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -150,6 +173,8 @@ const Deliveries = () => {
           title="Customer Deliveries"
           subtitle="Track and manage orders"
         />
+
+        <StaleRefreshNotice visible={refreshStale} onRetry={loadData} />
 
         <div className="flex items-center gap-2">
           <input

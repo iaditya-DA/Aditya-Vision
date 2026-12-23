@@ -28,6 +28,8 @@ import { subscribeUserNotifications } from "../../services/notificationService";
 import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import MobileCardSkeleton from "../../components/mobile/MobileCardSkeleton";
 import MobileNotificationsSheet from "../../components/mobile/MobileNotificationsSheet";
+import StaleRefreshNotice from "../../components/common/StaleRefreshNotice";
+import { getSwrCache, setSwrCache } from "../../utils/swrCache";
 
 const Dashboard = () => {
   const toast = useToast();
@@ -38,6 +40,7 @@ const Dashboard = () => {
   const [deliveries, setDeliveries] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshStale, setRefreshStale] = useState(false);
   const [activeTableTab, setActiveTableTab] = useState("all");
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -65,7 +68,19 @@ const Dashboard = () => {
   const unreadNotifCount = notifications.filter((n) => n.unread).length;
 
   const loadDashboardData = useCallback(async () => {
-    setLoading(true);
+    const uid = user?.uid || user?.id;
+    const cached = getSwrCache(uid, "dashboard");
+    const hasCached = Boolean(cached?.data);
+    if (hasCached) {
+      setDeliveries(cached.data.deliveries || []);
+      if (cached.data.kpiStats) setKpiStats(cached.data.kpiStats);
+      setDrivers(cached.data.drivers || []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setRefreshStale(false);
+
     try {
       const [paged, stats, driversRes] = await Promise.all([
         getDeliveriesPaged({ pageSize: 30 }),
@@ -75,16 +90,26 @@ const Dashboard = () => {
           return { drivers: [] };
         }),
       ]);
+      const nextDrivers = driversRes.drivers || [];
       setDeliveries(paged.deliveries);
       setKpiStats(stats);
-      setDrivers(driversRes.drivers || []);
+      setDrivers(nextDrivers);
+      setSwrCache(uid, "dashboard", {
+        deliveries: paged.deliveries,
+        kpiStats: stats,
+        drivers: nextDrivers,
+      });
     } catch (err) {
       console.warn("Error loading dashboard data:", err);
-      toast.error("Could not load latest dashboard metrics");
+      if (hasCached) {
+        setRefreshStale(true);
+      } else {
+        toast.error("Could not load latest dashboard metrics");
+      }
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, user]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -224,6 +249,11 @@ const Dashboard = () => {
       {/* MOBILE APP HOME VIEW (< 768px) matching 02-Main.png                 */}
       {/* =================================================================== */}
       <div className="md:hidden -mx-4 -mt-4 space-y-3">
+        {refreshStale && (
+          <div className="px-4 pt-2 bg-[#c62828]">
+            <StaleRefreshNotice visible={refreshStale} onRetry={loadDashboardData} />
+          </div>
+        )}
         {/* Left-Aligned Red Curved Header */}
         <header className="bg-[#c62828] text-white px-5 pt-6 pb-[76px] rounded-b-[28px] flex items-center gap-3">
           <span

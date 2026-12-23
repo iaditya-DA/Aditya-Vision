@@ -55,13 +55,35 @@ export async function getDriversPaged({
   }
   q = query(q, fsLimit(pageSize));
 
-  const snap = await getDocs(q);
-  const list = snap.docs.map((d) => ({ id: d.id, ...d.data(), _doc: d }));
-  return {
-    drivers: list,
-    lastDoc: snap.docs[snap.docs.length - 1] || null,
-    hasMore: snap.docs.length === pageSize,
-  };
+  try {
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data(), _doc: d }));
+    return {
+      drivers: list,
+      lastDoc: snap.docs[snap.docs.length - 1] || null,
+      hasMore: snap.docs.length === pageSize,
+    };
+  } catch (err) {
+    // Fallback if composite index for status/vehicleType + createdAt is not built yet
+    if (err?.code === "failed-precondition" && (status || vehicleType)) {
+      const baseSnap = await getDocs(query(collection(db, "drivers"), fsLimit(Math.max(pageSize, 100))));
+      const list = baseSnap.docs
+        .map((d) => ({ id: d.id, ...d.data(), _doc: d }))
+        .filter((d) => (!status || d.status === status) && (!vehicleType || d.vehicleType === vehicleType))
+        .sort((a, b) => {
+          const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+          const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+          return tb - ta;
+        })
+        .slice(0, pageSize);
+      return {
+        drivers: list,
+        lastDoc: null,
+        hasMore: false,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function getDriverById(driverId) {

@@ -26,6 +26,7 @@ import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Modal from "../../components/common/Modal";
 import Textarea from "../../components/common/Textarea";
+import { getSwrCache, setSwrCache } from "../../utils/swrCache";
 import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
@@ -67,14 +68,21 @@ const PaymentRequests = () => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const loadDrivers = useCallback(async () => {
+    const uid = currentUser?.uid || currentUser?.id;
+    const cached = getSwrCache(uid, "paymentRequests_drivers");
+    if (cached?.data) {
+      setDrivers(cached.data);
+    }
     try {
       const res = await getDriversPaged({ pageSize: 100 });
-      setDrivers(res.drivers || []);
+      const list = res.drivers || [];
+      setDrivers(list);
+      setSwrCache(uid, "paymentRequests_drivers", list);
     } catch (err) {
       console.warn("Failed to load drivers in PaymentRequests:", err);
-      setDrivers([]);
+      if (!cached?.data) setDrivers([]);
     }
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -309,7 +317,7 @@ const PaymentRequests = () => {
       {/* =================================================================== */}
       <div className="md:hidden pb-20 space-y-3">
         <MobileInnerHeader
-          showBack={false}
+          fallbackTo="/dashboard"
           title="Payment Requests"
           subtitle="Approvals for driver payouts"
         />
