@@ -119,7 +119,9 @@ export const InstallAppButton = ({ className = "", variant = "default" }) => {
   const baseClass =
     variant === "pill"
       ? "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFF1F0] text-[#c62828] border border-rose-200 text-xs font-bold hover:bg-rose-100 transition-colors cursor-pointer min-h-[44px]"
-      : "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[#171a21] text-white text-sm font-semibold hover:bg-black transition-colors cursor-pointer min-h-[44px]";
+      : variant === "outline"
+        ? "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-[15px] font-bold hover:bg-gray-50 transition-colors cursor-pointer min-h-[52px]"
+        : "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[#171a21] text-white text-sm font-semibold hover:bg-black transition-colors cursor-pointer min-h-[44px]";
 
   return (
     <button

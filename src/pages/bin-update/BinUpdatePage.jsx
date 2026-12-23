@@ -13,6 +13,7 @@ import {
   Boxes,
   ClipboardList,
   ShieldCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -23,11 +24,10 @@ import Input from "../../components/common/Input";
 import Button from "../../components/common/Button";
 import StatusBadge from "../../components/common/StatusBadge";
 import Modal from "../../components/common/Modal";
-import MobileRedHeader from "../../components/mobile/MobileRedHeader";
 import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import MobileCardSkeleton from "../../components/mobile/MobileCardSkeleton";
-import BottomSheet from "../../components/mobile/BottomSheet";
+import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
 import {
   BIN_ACTIONS,
   BIN_ACTION_META,
@@ -40,7 +40,6 @@ import {
   getStaffBinRequests,
   getAllBinRequests,
   getAllBinStock,
-  getBranchBinTotals,
   getDynamicBranches,
 } from "../../services/binService";
 
@@ -87,11 +86,10 @@ const BinUpdatePage = () => {
   const hasBranch = Boolean(userBranch);
 
   const [activeTab, setActiveTab] = useState("staff");
-  const [mobileNewRequestOpen, setMobileNewRequestOpen] = useState(false);
-  const [mobileBrandSheetOpen, setMobileBrandSheetOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState("request"); // 'request' | 'approvals' | 'stock' | 'history'
   const [mobileFilterSheetOpen, setMobileFilterSheetOpen] = useState(false);
-  const [branchTotals, setBranchTotals] = useState({ displayTotal: 0, defectiveTotal: 0 });
-  const [loadingBranchTotals, setLoadingBranchTotals] = useState(false);
+  const [mobileStockFilterOpen, setMobileStockFilterOpen] = useState(false);
+  const [adminSearchQuery, setAdminSearchQuery] = useState("");
   const [brands, setBrands] = useState([]);
   const [loadingBrands, setLoadingBrands] = useState(true);
 
@@ -219,50 +217,38 @@ const BinUpdatePage = () => {
   }, [user]);
 
   useEffect(() => {
-    let mounted = true;
-    if (!userBranch) return undefined;
-    (async () => {
-      try {
-        const totals = await getBranchBinTotals(userBranch);
-        if (mounted) setBranchTotals(totals);
-      } catch (err) {
-        console.warn("Failed to load branch bin totals:", err);
-      } finally {
-        if (mounted) setLoadingBranchTotals(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, [userBranch]);
-
-  useEffect(() => {
-    if (activeTab !== "admin" && activeTab !== "stock") return undefined;
-    if (!canApprove && !canViewStock) return undefined;
-    let mounted = true;
-    (async () => {
-      try {
-        const [reqs, stock] = await Promise.all([
-          canApprove ? getAllBinRequests() : Promise.resolve([]),
-          canViewStock ? getAllBinStock() : Promise.resolve([]),
-        ]);
-        if (!mounted) return;
-        if (canApprove) setAllRequests(reqs);
-        if (canViewStock) setStockRows(stock);
-        const branchList = await getDynamicBranches({
-          existingRequests: reqs,
-          existingStock: stock,
-        });
-        if (mounted) setBranches(branchList);
-      } catch (err) {
-        console.error("Failed to load admin bin data:", err);
-        if (mounted) toast?.error?.("Failed to load bin requests or stock data.");
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, [activeTab, canApprove, canViewStock, toast]);
+    if (
+      activeTab === "admin" ||
+      activeTab === "stock" ||
+      mobileTab === "approvals" ||
+      mobileTab === "stock"
+    ) {
+      if (!canApprove && !canViewStock) return undefined;
+      let mounted = true;
+      (async () => {
+        try {
+          const [reqs, stock] = await Promise.all([
+            canApprove ? getAllBinRequests() : Promise.resolve([]),
+            canViewStock ? getAllBinStock() : Promise.resolve([]),
+          ]);
+          if (!mounted) return;
+          if (canApprove) setAllRequests(reqs);
+          if (canViewStock) setStockRows(stock);
+          const branchList = await getDynamicBranches({
+            existingRequests: reqs,
+            existingStock: stock,
+          });
+          if (mounted) setBranches(branchList);
+        } catch (err) {
+          console.error("Failed to load admin bin data:", err);
+        }
+      })();
+      return () => {
+        mounted = false;
+      };
+    }
+    return undefined;
+  }, [activeTab, mobileTab, canApprove, canViewStock]);
 
   // Close suggestions dropdown on outside click
   useEffect(() => {
@@ -390,7 +376,7 @@ const BinUpdatePage = () => {
       setSelectedModelStock(null);
       setModelSearch("");
       setQuantity("1");
-      setMobileNewRequestOpen(false);
+      setMobileTab("history");
       await loadMyRequests();
     } catch (err) {
       toast?.error?.(err.message || "Failed to submit bin update request.");
@@ -413,9 +399,6 @@ const BinUpdatePage = () => {
       );
       await loadAdminData();
       await loadMyRequests();
-      if (userBranch) {
-        getBranchBinTotals(userBranch).then(setBranchTotals).catch(() => {});
-      }
     } catch (err) {
       toast?.error?.(err.message || "Could not approve request.");
     } finally {
@@ -444,9 +427,6 @@ const BinUpdatePage = () => {
       setRejectionReason("");
       await loadAdminData();
       await loadMyRequests();
-      if (userBranch) {
-        getBranchBinTotals(userBranch).then(setBranchTotals).catch(() => {});
-      }
     } catch (err) {
       toast?.error?.(err.message || "Could not reject request.");
     } finally {
@@ -455,10 +435,15 @@ const BinUpdatePage = () => {
   };
 
   const filteredAdminRequests = useMemo(() => {
+    const q = adminSearchQuery.trim().toUpperCase();
     return allRequests.filter((r) => {
       if (adminStatusFilter && r.status !== adminStatusFilter) return false;
       if (adminBranchFilter && r.branch !== adminBranchFilter) return false;
       if (adminBrandFilter && r.brandKey !== adminBrandFilter) return false;
+      if (q) {
+        const hay = `${r.id || ""} ${r.brandName || ""} ${r.modelName || ""} ${r.modelCode || ""} ${r.requestedByName || ""} ${r.branch || ""}`.toUpperCase();
+        if (!hay.includes(q)) return false;
+      }
       if (adminFromDate || adminToDate) {
         const dt = getDateValue(r.requestedAt);
         if (!dt) return false;
@@ -480,6 +465,7 @@ const BinUpdatePage = () => {
     adminBrandFilter,
     adminFromDate,
     adminToDate,
+    adminSearchQuery,
   ]);
 
   const filteredStockRows = useMemo(() => {
@@ -524,20 +510,92 @@ const BinUpdatePage = () => {
   return (
     <div className="space-y-6">
       {/* =================================================================== */}
-      {/* MOBILE APP UI (< 768px)                                             */}
+      {/* MOBILE APP UI (< 768px) matching 08-11 design-handoff screens       */}
       {/* =================================================================== */}
       <div className="md:hidden">
-        {mobileNewRequestOpen ? (
-          /* Mobile New Request Screen (White header + Back + Bottom Submit) */
-          <div className="pb-24">
-            <MobileInnerHeader
-              title="New Bin Request"
-              subtitle={hasBranch ? userBranch : "No Branch Assigned"}
-              onBack={() => setMobileNewRequestOpen(false)}
-            />
+        <MobileInnerHeader
+          showBack={false}
+          title={
+            mobileTab === "approvals"
+              ? "Admin Approvals"
+              : mobileTab === "stock"
+                ? "Stock Dashboard"
+                : mobileTab === "history"
+                  ? "My Requests"
+                  : "Bin Update"
+          }
+          subtitle={
+            mobileTab === "approvals"
+              ? "Bin update requests"
+              : mobileTab === "stock"
+                ? "Display and Defective stock"
+                : mobileTab === "history"
+                  ? "Request history"
+                  : hasBranch
+                    ? userBranch
+                    : "No Branch Assigned"
+          }
+        />
 
+        {/* 4 Pill Tabs: Request | Approvals | Stock | History */}
+        <div className="flex gap-2 overflow-x-auto pb-3">
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => setMobileTab("request")}
+              className={`shrink-0 h-11 px-3.5 rounded-full border text-[13px] font-semibold cursor-pointer transition-colors ${
+                mobileTab === "request"
+                  ? "bg-[#171a21] border-[#171a21] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#171a21]"
+              }`}
+            >
+              Request
+            </button>
+          )}
+          {canApprove && (
+            <button
+              type="button"
+              onClick={() => setMobileTab("approvals")}
+              className={`shrink-0 h-11 px-3.5 rounded-full border text-[13px] font-semibold cursor-pointer transition-colors ${
+                mobileTab === "approvals"
+                  ? "bg-[#171a21] border-[#171a21] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#171a21]"
+              }`}
+            >
+              Approvals
+            </button>
+          )}
+          {canViewStock && (
+            <button
+              type="button"
+              onClick={() => setMobileTab("stock")}
+              className={`shrink-0 h-11 px-3.5 rounded-full border text-[13px] font-semibold cursor-pointer transition-colors ${
+                mobileTab === "stock"
+                  ? "bg-[#171a21] border-[#171a21] text-white"
+                  : "bg-white border-[#e5e7eb] text-[#171a21]"
+              }`}
+            >
+              Stock
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileTab("history")}
+            className={`shrink-0 h-11 px-3.5 rounded-full border text-[13px] font-semibold cursor-pointer transition-colors ${
+              mobileTab === "history"
+                ? "bg-[#171a21] border-[#171a21] text-white"
+                : "bg-white border-[#e5e7eb] text-[#171a21]"
+            }`}
+          >
+            History
+          </button>
+        </div>
+
+        {/* 08-Request.png */}
+        {mobileTab === "request" && (
+          <form onSubmit={handleSubmit} className="space-y-3 pb-24">
             {!hasBranch && (
-              <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-[#c62828]">
+              <div className="p-3.5 rounded-2xl bg-[#fee2e2] border border-[#fecaca] flex items-start gap-2.5 text-xs text-[#991b1b]">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">No Branch Assigned</p>
@@ -548,525 +606,449 @@ const BinUpdatePage = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-4 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#555d6b] mb-1.5">
-                    Assigned Branch
-                  </label>
-                  <div className="h-[50px] px-4 rounded-[14px] border border-[#e5e7eb] bg-[#f6f7f9] flex items-center gap-2 text-sm font-semibold text-[#171a21]">
-                    <Building2 className="w-4 h-4 text-[#555d6b]" />
-                    <span>{hasBranch ? userBranch : "Not assigned"}</span>
-                  </div>
-                </div>
-
-                {/* Brand selector via BottomSheet */}
-                <div>
-                  <label className="block text-xs font-semibold text-[#555d6b] mb-1.5">
-                    1. Brand <span className="text-[#c62828]">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    disabled={!hasBranch || !canCreate || loadingBrands}
-                    onClick={() => setMobileBrandSheetOpen(true)}
-                    className="w-full h-[50px] px-4 rounded-[14px] border border-[#d5d9e0] bg-white flex items-center justify-between text-left text-sm font-medium text-[#171a21] disabled:opacity-50"
-                  >
-                    <span className={selectedBrand ? "text-[#171a21]" : "text-[#555d6b]"}>
-                      {loadingBrands
-                        ? "Loading brands..."
-                        : selectedBrand
-                          ? selectedBrand.name || selectedBrand.key
-                          : "Tap to choose brand"}
-                    </span>
-                    <Search className="w-4 h-4 text-[#555d6b]" />
-                  </button>
-                </div>
-
-                {/* 4 Action Cards */}
-                <div>
-                  <label className="block text-xs font-semibold text-[#555d6b] mb-1.5">
-                    2. Action <span className="text-[#c62828]">*</span>
-                  </label>
-                  <div className="grid grid-cols-1 gap-2">
-                    {Object.values(BIN_ACTION_META).map((meta) => {
-                      const isSelected = selectedAction === meta.key;
-                      const Icon = meta.deltaSign > 0 ? PlusCircle : MinusCircle;
-                      return (
-                        <button
-                          key={meta.key}
-                          type="button"
-                          disabled={!hasBranch || !canCreate}
-                          onClick={() => handleActionChange(meta.key)}
-                          className={`min-h-[48px] px-4 py-3 rounded-[14px] border text-left flex items-center gap-3 transition-colors ${
-                            isSelected
-                              ? "border-[#c62828] bg-[#FFF1F0] text-[#c62828]"
-                              : "border-[#e5e7eb] bg-white text-[#171a21]"
-                          }`}
-                        >
-                          <Icon className="w-5 h-5 shrink-0" />
-                          <span className="text-sm font-bold">{meta.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Model Search */}
-                <div className="relative">
-                  <label className="block text-xs font-semibold text-[#555d6b] mb-1.5">
-                    3. Model <span className="text-[#c62828]">*</span>
-                  </label>
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-[#555d6b] absolute left-3.5 top-4" />
-                    <input
-                      type="text"
-                      value={modelSearch}
-                      disabled={!hasBranch || !canCreate || !selectedBrand}
-                      onFocus={() => setShowSuggestions(true)}
-                      onChange={(e) => {
-                        setModelSearch(e.target.value);
-                        setSelectedModel(null);
-                        setSelectedModelStock(null);
-                        setShowSuggestions(true);
-                      }}
-                      placeholder={
-                        !selectedBrand
-                          ? "Select brand first..."
-                          : isRemoveAction
-                            ? "Search models in bin..."
-                            : "Type model name or code..."
-                      }
-                      className="w-full h-[50px] pl-10 pr-9 rounded-[14px] border border-[#d5d9e0] text-base text-[#171a21] focus:outline-none focus:border-[#c62828] disabled:bg-[#f6f7f9]"
-                    />
-                    {searchingModels && (
-                      <Loader2 className="w-4 h-4 text-[#c62828] animate-spin absolute right-3.5 top-4" />
-                    )}
-                  </div>
-
-                  {showSuggestions && selectedBrand && (
-                    <div className="mt-2 max-h-56 overflow-y-auto bg-white rounded-[14px] border border-[#e5e7eb] shadow-lg divide-y divide-[#e5e7eb]">
-                      {modelSuggestions.length === 0 ? (
-                        <div className="p-3.5 text-xs text-[#555d6b] text-center">
-                          {searchingModels
-                            ? "Searching models..."
-                            : isRemoveAction
-                              ? "No matching models with stock > 0."
-                              : modelSearch.trim().length < 2
-                                ? "Type at least 2 characters."
-                                : "No models found for this brand."}
-                        </div>
-                      ) : (
-                        modelSuggestions.map((item) => (
-                          <button
-                            key={`${item.companyKey}_${item.itemCode}`}
-                            type="button"
-                            onClick={() => handleSelectModel(item)}
-                            className="w-full text-left px-4 py-3 min-h-[48px] active:bg-rose-50"
-                          >
-                            <div className="text-sm font-semibold text-[#171a21]">
-                              {item.description}
-                            </div>
-                            <div className="text-xs text-[#555d6b] mt-0.5">
-                              Code: {item.itemCode}
-                              {item.fromBinStock &&
-                                ` · Display: ${item.displayQty} · Defective: ${item.defectiveQty}`}
-                            </div>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-
-                  {selectedModel && (
-                    <div className="mt-2 p-3 rounded-[14px] bg-[#f6f7f9] border border-[#e5e7eb] text-xs">
-                      <div className="font-bold text-[#171a21]">
-                        {selectedModel.description}
-                      </div>
-                      <div className="text-[#555d6b] mt-1">
-                        Code: {selectedModel.itemCode}
-                        {selectedModelStock &&
-                          ` · Display: ${selectedModelStock.displayQty} · Defective: ${selectedModelStock.defectiveQty}`}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Quantity with numeric keypad */}
-                <div>
-                  <label className="block text-xs font-semibold text-[#555d6b] mb-1.5">
-                    4. Quantity <span className="text-[#c62828]">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    min="1"
-                    step="1"
-                    required
-                    disabled={!hasBranch || !canCreate}
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    className="w-full h-[50px] px-4 rounded-[14px] border border-[#d5d9e0] text-base font-bold text-[#171a21] focus:outline-none focus:border-[#c62828]"
-                  />
-                </div>
-              </div>
-
-              {/* Fixed Bottom Submit Button */}
-              <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white/95 backdrop-blur-xs border-t border-[#e5e7eb] px-4 py-3">
-                <button
-                  type="submit"
-                  disabled={!hasBranch || !canCreate || submitting || !isOnline}
-                  className="w-full h-[54px] rounded-2xl bg-[#c62828] text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.99] transition-transform"
-                >
-                  {submitting ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : null}
-                  <span>
-                    {!isOnline
-                      ? "No internet connection"
-                      : submitting
-                        ? "Submitting..."
-                        : "Submit Request"}
-                  </span>
-                </button>
-              </div>
-            </form>
-
-            {/* Brand Bottom Sheet */}
-            <BottomSheet
-              isOpen={mobileBrandSheetOpen}
-              onClose={() => setMobileBrandSheetOpen(false)}
-              title="Select Brand"
-            >
-              <div className="divide-y divide-[#e5e7eb]">
-                {brands.map((b) => (
-                  <button
-                    key={b.key}
-                    type="button"
-                    onClick={() => {
-                      handleBrandChange({ target: { value: b.key } });
-                      setMobileBrandSheetOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-3.5 min-h-[48px] text-sm font-semibold flex items-center justify-between ${
-                      selectedBrandKey === b.key
-                        ? "text-[#c62828] bg-[#FFF1F0]"
-                        : "text-[#171a21]"
-                    }`}
-                  >
-                    <span>{b.name || b.key}</span>
-                    {selectedBrandKey === b.key && (
-                      <CheckCircle2 className="w-4 h-4 text-[#c62828]" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </BottomSheet>
-          </div>
-        ) : (
-          /* Mobile Bin Update Home / Approvals / Stock */
-          <div className="space-y-4">
-            <MobileRedHeader
-              title="Bin Update"
-              subtitle={hasBranch ? userBranch : "No Branch Assigned"}
-              badgeText={user?.role || "Staff"}
-            >
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-4 shadow-sm">
-                  <div className="text-xs font-medium text-[#555d6b]">
-                    Display Bin
-                  </div>
-                  {loadingBranchTotals ? (
-                    <div className="h-8 w-12 bg-gray-200 animate-pulse rounded mt-1" />
-                  ) : (
-                    <div className="text-[28px] font-extrabold text-[#171a21] leading-tight mt-1 tabular-nums">
-                      {branchTotals.displayTotal}
-                    </div>
-                  )}
-                  <div className="text-xs text-[#555d6b] mt-0.5">units</div>
-                </div>
-
-                <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-4 shadow-sm">
-                  <div className="text-xs font-medium text-[#555d6b]">
-                    Defective Bin
-                  </div>
-                  {loadingBranchTotals ? (
-                    <div className="h-8 w-12 bg-gray-200 animate-pulse rounded mt-1" />
-                  ) : (
-                    <div className="text-[28px] font-extrabold text-[#171a21] leading-tight mt-1 tabular-nums">
-                      {branchTotals.defectiveTotal}
-                    </div>
-                  )}
-                  <div className="text-xs text-[#555d6b] mt-0.5">units</div>
-                </div>
-              </div>
-            </MobileRedHeader>
-
-            {/* Primary Dark Action Button */}
-            {canCreate && (
-              <button
-                type="button"
-                onClick={() => setMobileNewRequestOpen(true)}
-                className="w-full h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition-transform"
+            {/* Brand Select */}
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-semibold text-[#171a21]">
+                Brand
+              </label>
+              <select
+                value={selectedBrandKey}
+                disabled={!hasBranch || !canCreate || loadingBrands}
+                onChange={handleBrandChange}
+                className="w-full h-[50px] px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828] disabled:bg-[#f6f7f9]"
               >
-                <PlusCircle className="w-5 h-5" />
-                <span>New Request</span>
-              </button>
-            )}
+                <option value="">
+                  {loadingBrands ? "Loading brands..." : "Select a brand"}
+                </option>
+                {brands.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.name || b.key}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            {/* Mobile Sub-tabs */}
-            {(canApprove || canViewStock) && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("staff")}
-                  className={`shrink-0 h-11 px-4 rounded-xl text-xs font-bold ${
-                    activeTab === "staff"
-                      ? "bg-[#c62828] text-white"
-                      : "bg-white text-[#555d6b] border border-[#e5e7eb]"
-                  }`}
-                >
-                  Recent Requests
-                </button>
-                {canApprove && (
+            {/* 2x2 Action Grid */}
+            <div className="grid grid-cols-2 gap-2">
+              {Object.values(BIN_ACTION_META).map((meta) => {
+                const isSelected = selectedAction === meta.key;
+                return (
                   <button
+                    key={meta.key}
                     type="button"
-                    onClick={() => setActiveTab("admin")}
-                    className={`shrink-0 h-11 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
-                      activeTab === "admin"
-                        ? "bg-[#c62828] text-white"
-                        : "bg-white text-[#555d6b] border border-[#e5e7eb]"
+                    disabled={!hasBranch || !canCreate}
+                    onClick={() => handleActionChange(meta.key)}
+                    className={`min-h-[60px] px-3 py-2 rounded-[14px] border-2 text-left text-[13px] font-bold leading-snug transition-colors cursor-pointer disabled:opacity-50 ${
+                      isSelected
+                        ? "border-[#c62828] bg-[#fdeaea] text-[#171a21]"
+                        : "border-[#e5e7eb] bg-white text-[#171a21]"
                     }`}
                   >
-                    <span>Approvals</span>
-                    {pendingCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">
-                        {pendingCount}
-                      </span>
-                    )}
+                    {meta.label}
                   </button>
-                )}
-                {canViewStock && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("stock")}
-                    className={`shrink-0 h-11 px-4 rounded-xl text-xs font-bold ${
-                      activeTab === "stock"
-                        ? "bg-[#c62828] text-white"
-                        : "bg-white text-[#555d6b] border border-[#e5e7eb]"
-                    }`}
-                  >
-                    Stock
-                  </button>
-                )}
-              </div>
-            )}
+                );
+              })}
+            </div>
 
-            {/* Mobile Staff Recent Requests Cards */}
-            {activeTab === "staff" && (
-              <div className="space-y-3">
-                <h2 className="text-base font-bold text-[#171a21]">
-                  Recent requests
-                </h2>
-                {loadingMyRequests && myRequests.length === 0 ? (
-                  <MobileCardSkeleton count={3} />
-                ) : myRequests.length === 0 ? (
-                  <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
-                    No bin update requests yet.
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {myRequests.map((req) => {
-                      const meta = BIN_ACTION_META[req.action];
-                      return (
-                        <div
-                          key={req.id}
-                          className="bg-white rounded-[18px] border border-[#e5e7eb] p-4"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold text-[#171a21] leading-snug">
-                                {req.brandName} · {req.modelName}
-                              </div>
-                              <div className="text-xs text-[#555d6b] mt-1">
-                                {meta?.label || req.action} · Qty {req.quantity}
-                              </div>
-                              <div className="text-[11px] text-[#555d6b] mt-0.5">
-                                {req.id} · {formatTimestamp(req.requestedAt)}
-                              </div>
-                              {req.status === "Rejected" && req.rejectionReason && (
-                                <div className="text-xs text-[#c62828] font-medium mt-1.5">
-                                  Reason: {req.rejectionReason}
-                                </div>
-                              )}
-                            </div>
-                            <MobileStatusPill status={req.status} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Mobile Admin Approvals Cards */}
-            {activeTab === "admin" && canApprove && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#171a21]">
-                    Approval Queue ({filteredAdminRequests.length})
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setMobileFilterSheetOpen(true)}
-                    className="h-11 px-3.5 rounded-xl bg-white border border-[#e5e7eb] text-xs font-bold text-[#171a21]"
-                  >
-                    Filter: {adminStatusFilter || "All"}
-                  </button>
-                </div>
-
-                {loadingAllRequests && allRequests.length === 0 ? (
-                  <MobileCardSkeleton count={3} />
-                ) : filteredAdminRequests.length === 0 ? (
-                  <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
-                    No requests match the selected filters.
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {filteredAdminRequests.map((req) => {
-                      const meta = BIN_ACTION_META[req.action];
-                      return (
-                        <div
-                          key={req.id}
-                          className="bg-white rounded-[18px] border border-[#e5e7eb] p-4 space-y-3"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold text-[#171a21]">
-                                {req.brandName} · {req.modelName}
-                              </div>
-                              <div className="text-xs text-[#555d6b] mt-1">
-                                {meta?.label || req.action} · Qty {req.quantity}
-                              </div>
-                              <div className="text-[11px] text-[#555d6b] mt-0.5">
-                                {req.id} · {req.requestedByName} ({req.branch})
-                              </div>
-                            </div>
-                            <MobileStatusPill status={req.status} />
-                          </div>
-
-                          {req.status === "Pending" && (
-                            <div className="grid grid-cols-2 gap-2 pt-1">
-                              <button
-                                type="button"
-                                disabled={Boolean(processingReqId) || !isOnline}
-                                onClick={() => handleApprove(req)}
-                                className="h-11 rounded-xl bg-[#16a34a] text-white text-xs font-bold disabled:opacity-50"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                disabled={Boolean(processingReqId) || !isOnline}
-                                onClick={() => {
-                                  setRejectModalReq(req);
-                                  setRejectionReason("");
-                                }}
-                                className="h-11 rounded-xl bg-rose-50 text-[#c62828] border border-rose-200 text-xs font-bold disabled:opacity-50"
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <BottomSheet
-                  isOpen={mobileFilterSheetOpen}
-                  onClose={() => setMobileFilterSheetOpen(false)}
-                  title="Filter Requests"
-                >
-                  <div className="space-y-3">
-                    <Select
-                      label="Status"
-                      value={adminStatusFilter}
-                      onChange={(e) => setAdminStatusFilter(e.target.value)}
-                      placeholder="All Statuses"
-                      options={["Pending", "Approved", "Rejected"]}
-                    />
-                    <Select
-                      label="Branch"
-                      value={adminBranchFilter}
-                      onChange={(e) => setAdminBranchFilter(e.target.value)}
-                      placeholder="All Branches"
-                      options={branches}
-                    />
-                    <Select
-                      label="Brand"
-                      value={adminBrandFilter}
-                      onChange={(e) => setAdminBrandFilter(e.target.value)}
-                      placeholder="All Brands"
-                      options={brands.map((b) => ({
-                        value: b.key,
-                        label: b.name || b.key,
-                      }))}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setMobileFilterSheetOpen(false)}
-                      className="w-full h-[50px] rounded-2xl bg-[#171a21] text-white text-sm font-bold"
-                    >
-                      Apply Filters
-                    </button>
-                  </div>
-                </BottomSheet>
-              </div>
-            )}
-
-            {/* Mobile Stock Dashboard Cards */}
-            {activeTab === "stock" && canViewStock && (
-              <div className="space-y-3">
-                <Input
-                  type="text"
-                  value={stockModelFilter}
-                  onChange={(e) => setStockModelFilter(e.target.value)}
-                  placeholder="Search model or code..."
+            {/* Search Model */}
+            <div className="space-y-1.5 relative">
+              <label className="block text-[13px] font-semibold text-[#171a21]">
+                Search Model
+              </label>
+              <div className="relative">
+                <input
+                  type="search"
+                  value={modelSearch}
+                  disabled={!hasBranch || !canCreate || !selectedBrand}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={(e) => {
+                    setModelSearch(e.target.value);
+                    setSelectedModel(null);
+                    setSelectedModelStock(null);
+                    setShowSuggestions(true);
+                  }}
+                  placeholder={
+                    !selectedBrand
+                      ? "Select a brand first"
+                      : isRemoveAction
+                        ? "Search models in bin"
+                        : "Type a model name"
+                  }
+                  className="w-full h-[50px] px-3.5 pr-9 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828] disabled:bg-[#f6f7f9]"
                 />
-                {loadingStock && stockRows.length === 0 ? (
-                  <MobileCardSkeleton count={3} />
-                ) : filteredStockRows.length === 0 ? (
-                  <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
-                    No stock records found.
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {filteredStockRows.map((row) => (
-                      <div
-                        key={row.id}
-                        className="bg-white rounded-[18px] border border-[#e5e7eb] p-4"
+                {searchingModels && (
+                  <Loader2 className="w-4 h-4 text-[#c62828] animate-spin absolute right-3.5 top-4" />
+                )}
+              </div>
+
+              {showSuggestions && selectedBrand && (
+                <div className="max-h-52 overflow-y-auto bg-white rounded-[14px] border border-[#e5e7eb] shadow-lg divide-y divide-[#e5e7eb]">
+                  {modelSuggestions.length === 0 ? (
+                    <div className="p-3 text-xs text-[#555d6b] text-center">
+                      {searchingModels
+                        ? "Searching models..."
+                        : isRemoveAction
+                          ? "No matching models with stock > 0."
+                          : modelSearch.trim().length < 2
+                            ? "Type at least 2 characters."
+                            : "No models found for this brand."}
+                    </div>
+                  ) : (
+                    modelSuggestions.map((item) => (
+                      <button
+                        key={`${item.companyKey}_${item.itemCode}`}
+                        type="button"
+                        onClick={() => handleSelectModel(item)}
+                        className="w-full text-left px-3.5 py-2.5 min-h-[48px] active:bg-rose-50"
                       >
-                        <div className="text-sm font-bold text-[#171a21]">
-                          {row.brandName} · {row.modelName}
+                        <div className="text-sm font-semibold text-[#171a21]">
+                          {item.description}
                         </div>
                         <div className="text-xs text-[#555d6b] mt-0.5">
-                          {row.branch} · Code: {row.modelCode}
+                          Code: {item.itemCode}
+                          {item.fromBinStock &&
+                            ` · Display: ${item.displayQty} · Defective: ${item.defectiveQty}`}
                         </div>
-                        <div className="flex items-center gap-4 mt-2.5 text-xs font-bold">
-                          <span className="text-blue-700">
-                            Display: {row.displayQty}
-                          </span>
-                          <span className="text-[#c62828]">
-                            Defective: {row.defectiveQty}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {selectedModel && (
+                <div className="p-3 rounded-[14px] bg-white border border-[#e5e7eb] text-xs">
+                  <div className="font-bold text-[#171a21]">
+                    {selectedModel.description}
                   </div>
-                )}
+                  <div className="text-[#555d6b] mt-1">
+                    Code: {selectedModel.itemCode}
+                    {selectedModelStock &&
+                      ` · Display: ${selectedModelStock.displayQty} · Defective: ${selectedModelStock.defectiveQty}`}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Quantity */}
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-semibold text-[#171a21]">
+                Quantity
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                min="1"
+                step="1"
+                required
+                disabled={!hasBranch || !canCreate}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                className="w-full h-[50px] px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
+              />
+            </div>
+
+            {/* Sticky Bottom Submit Bar above Bottom Tabs */}
+            <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5">
+              <button
+                type="submit"
+                disabled={!hasBranch || !canCreate || submitting || !isOnline}
+                className="w-full h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {submitting && <Loader2 className="w-5 h-5 animate-spin" />}
+                <span>
+                  {!isOnline
+                    ? "No internet connection"
+                    : submitting
+                      ? "Submitting..."
+                      : "Submit Request"}
+                </span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* 09-Requests.png (Approvals) */}
+        {mobileTab === "approvals" && canApprove && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                value={adminSearchQuery}
+                onChange={(e) => setAdminSearchQuery(e.target.value)}
+                placeholder="Search requests"
+                className="flex-1 h-12 px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileFilterSheetOpen(true)}
+                aria-label="Filter requests"
+                className="w-12 h-12 rounded-[14px] border border-[#d5d9e0] bg-white flex items-center justify-center text-[#171a21] shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+              </button>
+            </div>
+
+            {loadingAllRequests && allRequests.length === 0 ? (
+              <MobileCardSkeleton count={3} />
+            ) : filteredAdminRequests.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+                No requests match the selected filters.
               </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredAdminRequests.map((req) => {
+                  const meta = BIN_ACTION_META[req.action];
+                  return (
+                    <div
+                      key={req.id}
+                      className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5 space-y-3"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#555d6b]">
+                            {req.id}
+                          </span>
+                          <MobileStatusPill status={req.status} />
+                        </div>
+                        <div className="text-sm font-bold text-[#171a21] mt-1">
+                          {req.brandName} · {req.modelName}
+                        </div>
+                        <div className="text-xs text-[#555d6b] mt-0.5">
+                          {meta?.label || req.action} · Qty {req.quantity} · {req.requestedByName}, {req.branch}
+                        </div>
+                        {req.status === "Rejected" && req.rejectionReason && (
+                          <div className="text-xs text-[#991b1b] font-medium mt-1">
+                            Reason: {req.rejectionReason}
+                          </div>
+                        )}
+                      </div>
+
+                      {req.status === "Pending" && (
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={Boolean(processingReqId) || !isOnline}
+                            onClick={() => {
+                              setRejectModalReq(req);
+                              setRejectionReason("");
+                            }}
+                            className="h-11 rounded-[14px] bg-white border border-[#f5c2c7] text-[#c62828] text-sm font-bold disabled:opacity-50 cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(processingReqId) || !isOnline}
+                            onClick={() => handleApprove(req)}
+                            className="h-11 rounded-[14px] bg-[#171a21] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <MobileFilterSheet
+              isOpen={mobileFilterSheetOpen}
+              onClose={() => setMobileFilterSheetOpen(false)}
+              title="Filters"
+              subtitle="Filter bin update requests"
+              onReset={() => {
+                setAdminStatusFilter("Pending");
+                setAdminBranchFilter("");
+                setAdminBrandFilter("");
+                setAdminFromDate("");
+                setAdminToDate("");
+              }}
+            >
+              <Select
+                label="Status"
+                value={adminStatusFilter}
+                onChange={(e) => setAdminStatusFilter(e.target.value)}
+                placeholder="All Statuses"
+                options={["Pending", "Approved", "Rejected"]}
+              />
+              <Select
+                label="Branch"
+                value={adminBranchFilter}
+                onChange={(e) => setAdminBranchFilter(e.target.value)}
+                placeholder="All Branches"
+                options={branches}
+              />
+              <Select
+                label="Brand"
+                value={adminBrandFilter}
+                onChange={(e) => setAdminBrandFilter(e.target.value)}
+                placeholder="All Brands"
+                options={brands.map((b) => ({
+                  value: b.key,
+                  label: b.name || b.key,
+                }))}
+              />
+              <Input
+                label="Start Date"
+                type="date"
+                value={adminFromDate}
+                onChange={(e) => setAdminFromDate(e.target.value)}
+              />
+              <Input
+                label="End Date"
+                type="date"
+                value={adminToDate}
+                onChange={(e) => setAdminToDate(e.target.value)}
+              />
+            </MobileFilterSheet>
+          </div>
+        )}
+
+        {/* 10-Stock.png (Stock Dashboard) */}
+        {mobileTab === "stock" && canViewStock && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+                <div className="text-xs text-[#555d6b]">Total Display</div>
+                <div className="text-2xl font-extrabold text-[#171a21] font-heading mt-0.5 tabular-nums">
+                  {stockSummary.totalDisplay}
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+                <div className="text-xs text-[#555d6b]">Total Defective</div>
+                <div className="text-2xl font-extrabold text-[#171a21] font-heading mt-0.5 tabular-nums">
+                  {stockSummary.totalDefective}
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+                <div className="text-xs text-[#555d6b]">Models Tracked</div>
+                <div className="text-2xl font-extrabold text-[#171a21] font-heading mt-0.5 tabular-nums">
+                  {stockSummary.modelsCount}
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+                <div className="text-xs text-[#555d6b]">Active Branches</div>
+                <div className="text-2xl font-extrabold text-[#171a21] font-heading mt-0.5 tabular-nums">
+                  {stockSummary.branchesCount}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                value={stockModelFilter}
+                onChange={(e) => setStockModelFilter(e.target.value)}
+                placeholder="Filter by model or code"
+                className="flex-1 h-12 px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileStockFilterOpen(true)}
+                aria-label="Filter stock"
+                className="w-12 h-12 rounded-[14px] border border-[#d5d9e0] bg-white flex items-center justify-center text-[#171a21] shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+              </button>
+            </div>
+
+            {loadingStock && stockRows.length === 0 ? (
+              <MobileCardSkeleton count={3} />
+            ) : filteredStockRows.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+                No stock records found.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredStockRows.map((row) => (
+                  <div
+                    key={row.id}
+                    className="bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#171a21] truncate">
+                        {row.brandName} · {row.modelName}
+                      </div>
+                      <div className="text-xs text-[#555d6b] truncate mt-0.5">
+                        {row.branch} · {formatTimestamp(row.updatedAt)}
+                      </div>
+                    </div>
+                    <div className="text-xs font-bold text-[#171a21] whitespace-nowrap shrink-0 tabular-nums">
+                      Display {row.displayQty} · Def {row.defectiveQty}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <MobileFilterSheet
+              isOpen={mobileStockFilterOpen}
+              onClose={() => setMobileStockFilterOpen(false)}
+              title="Filter Stock"
+              subtitle="Filter Display and Defective stock"
+              onReset={() => {
+                setStockBranchFilter("");
+                setStockBrandFilter("");
+              }}
+            >
+              <Select
+                label="Branch"
+                value={stockBranchFilter}
+                onChange={(e) => setStockBranchFilter(e.target.value)}
+                placeholder="All Branches"
+                options={branches}
+              />
+              <Select
+                label="Brand"
+                value={stockBrandFilter}
+                onChange={(e) => setStockBrandFilter(e.target.value)}
+                placeholder="All Brands"
+                options={brands.map((b) => ({
+                  value: b.key,
+                  label: b.name || b.key,
+                }))}
+              />
+            </MobileFilterSheet>
+          </div>
+        )}
+
+        {/* 11-BinHistory.png (My Requests History) */}
+        {mobileTab === "history" && (
+          <div className="space-y-2.5">
+            {loadingMyRequests && myRequests.length === 0 ? (
+              <MobileCardSkeleton count={3} />
+            ) : myRequests.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+                No bin update requests yet.
+              </div>
+            ) : (
+              myRequests.map((req) => {
+                const meta = BIN_ACTION_META[req.action];
+                return (
+                  <div
+                    key={req.id}
+                    className="bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3"
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="text-sm font-bold text-[#171a21] leading-snug">
+                        {req.brandName} · {req.modelName}
+                      </div>
+                      <MobileStatusPill status={req.status} />
+                    </div>
+                    <div className="text-xs text-[#555d6b] mt-1">
+                      {meta?.label || req.action} · Qty {req.quantity}
+                    </div>
+                    <div className="text-xs text-[#555d6b] mt-0.5">
+                      {req.id} · {formatTimestamp(req.requestedAt)}
+                      {req.status === "Rejected" && req.rejectionReason
+                        ? ` · Reason: ${req.rejectionReason}`
+                        : ""}
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         )}

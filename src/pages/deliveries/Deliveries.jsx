@@ -160,6 +160,7 @@ const Deliveries = () => {
 
           <Select
             value={statusFilter}
+            placeholder=""
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setCurrentPage(1);
@@ -172,6 +173,7 @@ const Deliveries = () => {
 
           <Select
             value={paymentStatusFilter}
+            placeholder=""
             onChange={(e) => {
               setPaymentStatusFilter(e.target.value);
               setCurrentPage(1);
@@ -188,6 +190,7 @@ const Deliveries = () => {
 
           <Select
             value={driverFilter}
+            placeholder=""
             onChange={(e) => {
               setDriverFilter(e.target.value);
               setCurrentPage(1);
