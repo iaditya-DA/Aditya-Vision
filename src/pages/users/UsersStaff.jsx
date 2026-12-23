@@ -20,7 +20,14 @@ import {
   EyeOff,
   X,
   ShieldAlert,
+  Plus,
+  SlidersHorizontal,
+  Search,
+  ChevronRight,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
+import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
 import SearchBar from "../../components/common/SearchBar";
@@ -59,6 +66,7 @@ const UsersStaff = () => {
   const canDeleteUsers = isSuperAdmin || hasPermission("users.delete") || hasPermission("users");
 
   const [activeTab, setActiveTab] = useState("users"); // 'users' | 'roles'
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -409,8 +417,296 @@ const UsersStaff = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
+    <>
+      {/* Mobile View */}
+      <div className="md:hidden space-y-4 pb-6">
+        <MobileInnerHeader
+          title="Users & Staff"
+          subtitle={`${stats.total} accounts · ${roles.length} roles`}
+          right={
+            activeTab === "users"
+              ? canCreateStaff && (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/users/new")}
+                    className="h-9 px-3 rounded-xl bg-white text-[#c62828] text-xs font-bold flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> New
+                  </button>
+                )
+              : isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/users/roles/new")}
+                    className="h-9 px-3 rounded-xl bg-white text-[#c62828] text-xs font-bold flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Role
+                  </button>
+                )
+          }
+        />
+
+        {/* Tabs */}
+        <div className="px-4">
+          <div className="bg-white rounded-2xl p-1 border border-[#e5e7eb] flex gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("users")}
+              className={`flex-1 h-10 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "users"
+                  ? "bg-[#c62828] text-white"
+                  : "text-[#555d6b]"
+              }`}
+            >
+              Staff ({users.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("roles")}
+              className={`flex-1 h-10 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "roles"
+                  ? "bg-[#c62828] text-white"
+                  : "text-[#555d6b]"
+              }`}
+            >
+              Roles ({roles.length})
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="px-4 space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-24 bg-white rounded-2xl border border-[#e5e7eb] animate-pulse" />
+            ))}
+          </div>
+        ) : activeTab === "users" ? (
+          <div className="px-4 space-y-3">
+            {/* Search & Filter */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#8c95a3] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search staff or mobile..."
+                  className="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-[#e5e7eb] text-[15px] text-[#171a21] placeholder:text-[#8c95a3] outline-none focus:border-[#c62828]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(true)}
+                className={`h-11 px-3.5 rounded-2xl border flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
+                  roleFilter || statusFilter
+                    ? "bg-[#fdeaea] border-[#c62828] text-[#c62828]"
+                    : "bg-white border-[#e5e7eb] text-[#171a21]"
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                Filter
+              </button>
+            </div>
+
+            {filteredUsers.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-8 text-center">
+                <p className="text-sm font-semibold text-[#171a21]">No staff members found</p>
+                <p className="text-xs text-[#555d6b] mt-1">Try adjusting your search or filters.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {paginatedUsers.map((row) => {
+                  const isRowSelf = row.id === currentUser?.uid || row.id === currentUser?.id;
+                  const initials = row.name
+                    ? row.name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()
+                    : "U";
+                  return (
+                    <div
+                      key={row.id}
+                      onClick={() => navigate(`/users/${row.id}`)}
+                      className="bg-white rounded-2xl border border-[#e5e7eb] p-4 shadow-2xs active:bg-gray-50 transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-full bg-[#fdeaea] text-[#c62828] font-bold text-sm flex items-center justify-center shrink-0">
+                            {initials}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-[15px] text-[#171a21] truncate">
+                                {row.name}
+                              </span>
+                              <MobileStatusPill status={row.status || "Active"} />
+                            </div>
+                            <p className="text-xs text-[#555d6b] mt-0.5 truncate">
+                              {row.role} · +91 {row.mobile || row.phone?.slice(-10) || "—"}
+                            </p>
+                            {row.store && (
+                              <p className="text-[11px] text-[#8c95a3] mt-0.5 truncate">
+                                {row.store}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[#8c95a3] shrink-0 mt-1" />
+                      </div>
+
+                      <div
+                        className="mt-3 pt-3 border-t border-[#f1f3f5] flex items-center justify-end gap-2 flex-wrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/users/${row.id}/edit`)}
+                          className="h-9 px-3 rounded-xl bg-[#f6f7f9] text-xs font-semibold text-[#171a21] flex items-center gap-1"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" /> Edit
+                        </button>
+                        {isSuperAdmin && !isRowSelf && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetPasswordVal("");
+                              setConfirmResetPasswordVal("");
+                              setResetError("");
+                              setPasswordResetDialog({ open: true, user: row });
+                            }}
+                            className="h-9 px-3 rounded-xl bg-[#f6f7f9] text-xs font-semibold text-[#171a21] flex items-center gap-1"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" /> Reset PW
+                          </button>
+                        )}
+                        {!isRowSelf && (
+                          <button
+                            type="button"
+                            onClick={() => setStatusDialog({ open: true, user: row })}
+                            className={`h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                              row.status === "Active"
+                                ? "bg-red-50 text-[#c62828]"
+                                : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {row.status === "Active" ? (
+                              <>
+                                <UserX className="w-3.5 h-3.5" /> Deactivate
+                              </>
+                            ) : (
+                              <>
+                                <UserCheck className="w-3.5 h-3.5" /> Activate
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {filteredUsers.length > PAGE_SIZE && (
+                  <div className="pt-2">
+                    <Pagination
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      onPageChange={setCurrentPage}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="px-4 space-y-3">
+            {roles.map((role) => (
+              <div
+                key={role.id}
+                className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[15px] text-[#171a21]">{role.name}</span>
+                      {role.isSystem ? (
+                        <span className="text-[10px] font-bold text-[#c62828] bg-[#fdeaea] px-2 py-0.5 rounded-full">
+                          System
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                          Custom
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#555d6b] mt-1">{role.description}</p>
+                  </div>
+                </div>
+                <div className="text-xs text-[#555d6b] font-medium">
+                  {role.isSystem && role.name === "Super Admin"
+                    ? `${ALL_PERMISSIONS.length} / ${ALL_PERMISSIONS.length} permissions`
+                    : `${role.permissions?.length || 0} / ${ALL_PERMISSIONS.length} permissions`}
+                </div>
+                {!role.isSystem && isSuperAdmin && (
+                  <div className="pt-2 border-t border-[#f1f3f5] flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/users/roles/${role.id}/edit`)}
+                      className="h-9 px-3 rounded-xl bg-[#f6f7f9] text-xs font-semibold text-[#171a21] flex items-center gap-1"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteRoleDialog({ open: true, role })}
+                      className="h-9 px-3 rounded-xl bg-red-50 text-xs font-semibold text-[#c62828] flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <MobileFilterSheet
+          isOpen={mobileFilterOpen}
+          onClose={() => setMobileFilterOpen(false)}
+          title="Filter Staff"
+          onReset={clearFilters}
+          sections={[
+            {
+              label: "Role",
+              value: roleFilter,
+              onChange: (val) => {
+                setRoleFilter(val);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: "", label: "All Roles" },
+                ...roles.map((r) => ({ value: r.name, label: r.name })),
+              ],
+            },
+            {
+              label: "Status",
+              value: statusFilter,
+              onChange: (val) => {
+                setStatusFilter(val);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: "", label: "All Statuses" },
+                { value: "Active", label: "Active" },
+                { value: "Inactive", label: "Inactive" },
+              ],
+            },
+          ]}
+        />
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
+        <PageHeader
         title="Users & Staff Management"
         description="Manage company employees, assign role-based access, and configure granular module permissions"
         action={
@@ -666,6 +962,7 @@ const UsersStaff = () => {
           ))}
         </div>
       )}
+      </div>
 
       {/* Confirm Deactivation / Activation */}
       <ConfirmDialog
@@ -815,7 +1112,7 @@ const UsersStaff = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

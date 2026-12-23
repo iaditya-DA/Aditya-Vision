@@ -19,7 +19,9 @@ import {
   ShieldCheck,
   Check,
   Database,
+  ChevronRight,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
@@ -90,6 +92,7 @@ const SettingsPage = () => {
   const fileInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState("business");
+  const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -312,9 +315,93 @@ const SettingsPage = () => {
     );
   }
 
+  const activeSectionMeta = SETTINGS_SECTIONS.find((s) => s.id === activeTab) || SETTINGS_SECTIONS[0];
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Page Header */}
+      {/* Mobile Header */}
+      <div className="md:hidden">
+        {!mobileSectionOpen ? (
+          <MobileInnerHeader
+            title="Settings"
+            subtitle="Store & system configuration"
+          />
+        ) : (
+          <MobileInnerHeader
+            title={activeSectionMeta.label}
+            subtitle={isCurrentSectionDirty ? "Unsaved changes" : "Tap Save to apply"}
+            onBack={() => setMobileSectionOpen(false)}
+            right={
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveActiveSection}
+                className="h-9 px-3 rounded-xl bg-white text-[#c62828] text-xs font-bold shadow-xs disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
+            }
+          />
+        )}
+      </div>
+
+      {/* Mobile Section List (38-Settings.png) */}
+      {!mobileSectionOpen && (
+        <div className="md:hidden px-4 space-y-3">
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#f1f3f5] overflow-hidden">
+            {SETTINGS_SECTIONS.map((section) => {
+              const Icon = section.icon;
+              const hasDirty = Boolean(dirtySections[section.id]);
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(section.id);
+                    setMobileSectionOpen(true);
+                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-gray-50"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#fdeaea] text-[#c62828] flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[15px] text-[#171a21] flex items-center gap-1.5">
+                        <span className="truncate">{section.label}</span>
+                        {hasDirty && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />}
+                      </div>
+                      <p className="text-xs text-[#555d6b] truncate">{section.description}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#8c95a3] shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+
+          {isSuperAdmin && (
+            <Link
+              to="/settings/data-management"
+              className="w-full bg-white rounded-2xl border border-[#e5e7eb] px-4 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-red-50 text-[#c62828] flex items-center justify-center shrink-0">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-[15px] text-[#171a21]">Data Management</div>
+                  <p className="text-xs text-[#555d6b] truncate">Inspect counts & purge old records</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#8c95a3] shrink-0" />
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* Desktop Page Header */}
+      <div className="hidden md:block">
       <PageHeader
         title="Settings & System Policies"
         description="Manage business profile, store operations, regional formats, notifications and security preferences."
@@ -337,11 +424,12 @@ const SettingsPage = () => {
           </div>
         }
       />
+      </div>
 
       {/* Main Settings Layout: Left Navigation + Right Content Pane */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Navigation Sidebar */}
-        <div className="lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-[#E5E7EB] shadow-2xs p-3 space-y-1.5 sticky top-20">
+        <div className="hidden md:block lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-[#E5E7EB] shadow-2xs p-3 space-y-1.5 sticky top-20">
           <div className="px-3 py-2 text-[11px] font-bold text-[#6B7280] uppercase tracking-wider">
             Configuration Modules
           </div>

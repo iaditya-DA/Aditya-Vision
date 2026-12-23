@@ -13,7 +13,12 @@ import {
   User,
   Shield,
   Layers,
+  ChevronRight,
+  ChevronDown,
+  Check,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStepper from "../../components/mobile/MobileStepper";
 import FormPage from "../../components/layout/FormPage";
 import FormSection from "../../components/layout/FormSection";
 import Input from "../../components/common/Input";
@@ -50,6 +55,8 @@ const UserFormPage = () => {
   const [roles, setRoles] = useState([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mobileStep, setMobileStep] = useState(1);
+  const [expandedModule, setExpandedModule] = useState("deliveries");
 
   const [form, setForm] = useState({
     name: "",
@@ -321,6 +328,40 @@ const UserFormPage = () => {
       }));
   }, [roles, isSuperAdmin]);
 
+  const handleMobileNext = () => {
+    const errs = {};
+    if (mobileStep === 1) {
+      if (!form.name.trim()) errs.name = "Full employee name is required";
+      const cleanMobile = normalizePhone(form.mobile);
+      if (!cleanMobile) {
+        errs.mobile = "Registered 10-digit mobile number is mandatory";
+      } else if (!isValidIndianMobile(cleanMobile)) {
+        errs.mobile = "Enter a valid 10-digit Indian mobile number (e.g. 9876543210)";
+      }
+      const cleanEmail = form.email.trim();
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        errs.email = "Please enter a valid email address";
+      }
+    } else if (mobileStep === 2 && !isEditing) {
+      if (!form.password) {
+        errs.password = "Initial password is required";
+      } else if (form.password.length < 6) {
+        errs.password = "Initial password must be at least 6 characters";
+      }
+      if (!form.confirmPassword) {
+        errs.confirmPassword = "Please confirm the password";
+      } else if (form.password !== form.confirmPassword) {
+        errs.confirmPassword = "Passwords do not match";
+      }
+    }
+    if (Object.keys(errs).length > 0) {
+      setErrors((prev) => ({ ...prev, ...errs }));
+      toast.error("Please fix the highlighted fields.");
+      return;
+    }
+    setMobileStep((s) => Math.min(3, s + 1));
+  };
+
   if (loadingInitial) {
     return (
       <div className="py-24 text-center">
@@ -330,8 +371,266 @@ const UserFormPage = () => {
     );
   }
 
+  const mobileStepLabels = ["Personal", "Login & Role", "Access"];
+
   return (
-    <FormPage
+    <>
+      {/* Mobile View */}
+      <div className="md:hidden pb-28 space-y-4">
+        <MobileInnerHeader
+          title={isEditing ? "Edit Staff" : "Provision Staff"}
+          subtitle={`Step ${mobileStep} of 3 · ${mobileStepLabels[mobileStep - 1]}`}
+          backTo="/users"
+        />
+
+        <div className="px-4">
+          <MobileStepper steps={mobileStepLabels} currentStep={mobileStep} />
+        </div>
+
+        <form onSubmit={handleSubmit} className="px-4 space-y-4">
+          {mobileStep === 1 && (
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                  Full Employee Name <span className="text-[#c62828]">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
+                  placeholder="e.g. Ramesh Kumar Verma"
+                  className="w-full h-[50px] px-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                />
+                {errors.name && <p className="text-xs text-[#dc2626] mt-1">{errors.name}</p>}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                  Mobile Number <span className="text-[#c62828]">*</span>
+                </label>
+                <div className="flex items-center">
+                  <span className="inline-flex items-center px-3.5 h-[50px] text-sm font-bold text-[#171a21] bg-[#f6f7f9] border border-r-0 border-[#d5d9e0] rounded-l-[14px]">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={form.mobile}
+                    onChange={(e) => handleChange("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    placeholder="9876543210"
+                    className="w-full h-[50px] px-3.5 rounded-r-[14px] bg-white border border-[#d5d9e0] text-[16px] font-mono text-[#171a21] outline-none focus:border-[#c62828]"
+                  />
+                </div>
+                {errors.mobile && <p className="text-xs text-[#dc2626] mt-1">{errors.mobile}</p>}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                  Assigned Store / Hub
+                </label>
+                <select
+                  value={form.store}
+                  onChange={(e) => handleChange("store", e.target.value)}
+                  className="w-full h-[50px] px-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                >
+                  {STORE_LOCATIONS.map((loc) => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                  Email (Optional)
+                </label>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => handleChange("email", e.target.value)}
+                  placeholder="name@company.com"
+                  className="w-full h-[50px] px-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                />
+                {errors.email && <p className="text-xs text-[#dc2626] mt-1">{errors.email}</p>}
+              </div>
+            </div>
+          )}
+
+          {mobileStep === 2 && (
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-4">
+              {!isEditing && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                      Initial Password <span className="text-[#c62828]">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={form.password}
+                        onChange={(e) => handleChange("password", e.target.value)}
+                        placeholder="Min 6 characters"
+                        className="w-full h-[50px] pl-3.5 pr-11 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555d6b] p-1"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {errors.password && <p className="text-xs text-[#dc2626] mt-1">{errors.password}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                      Confirm Password <span className="text-[#c62828]">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showConfirmPassword ? "text" : "password"}
+                        value={form.confirmPassword}
+                        onChange={(e) => handleChange("confirmPassword", e.target.value)}
+                        placeholder="Re-enter password"
+                        className="w-full h-[50px] pl-3.5 pr-11 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555d6b] p-1"
+                      >
+                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {errors.confirmPassword && <p className="text-xs text-[#dc2626] mt-1">{errors.confirmPassword}</p>}
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                  Role
+                </label>
+                <select
+                  value={form.role}
+                  disabled={isSelf}
+                  onChange={(e) => handleRoleChange(e.target.value)}
+                  className="w-full h-[50px] px-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                >
+                  {availableRoleOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#171a21] mb-1.5">
+                  Account Status
+                </label>
+                <select
+                  value={form.status}
+                  disabled={isSelf}
+                  onChange={(e) => handleChange("status", e.target.value)}
+                  className="w-full h-[50px] px-3.5 rounded-[14px] bg-white border border-[#d5d9e0] text-[16px] text-[#171a21] outline-none focus:border-[#c62828]"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {mobileStep === 3 && (
+            <div className="space-y-3">
+              {errors.permissions && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-[#c62828] font-medium">
+                  {errors.permissions}
+                </div>
+              )}
+
+              {Object.entries(MODULE_PERMISSIONS).map(([modKey, mod]) => {
+                const modKeys = mod.permissions.map((p) => p.key);
+                const selectedCount = modKeys.filter((k) => form.permissions.includes(k)).length;
+                const isOpen = expandedModule === modKey;
+                return (
+                  <div key={modKey} className="bg-white rounded-2xl border border-[#e5e7eb] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedModule(isOpen ? null : modKey)}
+                      className="w-full px-4 py-3.5 flex items-center justify-between text-left"
+                    >
+                      <span className="font-semibold text-[15px] text-[#171a21]">{mod.label}</span>
+                      <span className="flex items-center gap-1.5 text-xs text-[#555d6b]">
+                        {selectedCount} selected
+                        {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      </span>
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-4 pb-4 pt-1 grid grid-cols-2 gap-3 border-t border-[#f1f3f5]">
+                        {mod.permissions.map((perm) => {
+                          const checked = form.permissions.includes(perm.key);
+                          return (
+                            <button
+                              key={perm.key}
+                              type="button"
+                              onClick={() => handleTogglePermission(perm.key)}
+                              className="flex items-center justify-between gap-2 py-2 text-left"
+                            >
+                              <span className="text-sm text-[#171a21] truncate">{perm.label}</span>
+                              <span
+                                className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
+                                  checked
+                                    ? "bg-[#c62828] border-[#c62828] text-white"
+                                    : "bg-white border-[#d5d9e0]"
+                                }`}
+                              >
+                                {checked && <Check className="w-4 h-4" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Fixed Bottom Bar */}
+          <div className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e5e7eb] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => (mobileStep === 1 ? (isDirty ? setShowDiscard(true) : navigate("/users")) : setMobileStep(mobileStep - 1))}
+              className="flex-1 h-[52px] rounded-[16px] border border-[#d5d9e0] bg-white text-sm font-semibold text-[#171a21]"
+            >
+              {mobileStep === 1 ? "Cancel" : "Back"}
+            </button>
+            {mobileStep < 3 ? (
+              <button
+                type="button"
+                onClick={handleMobileNext}
+                className="flex-1 h-[52px] rounded-[16px] bg-[#171a21] text-white text-sm font-semibold"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1 h-[52px] rounded-[16px] bg-[#c62828] text-white text-sm font-semibold disabled:opacity-50"
+              >
+                {isSubmitting ? "Saving..." : isEditing ? "Save Changes" : "Create Staff"}
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block">
+        <FormPage
       title={isEditing ? `Edit Staff Member: ${form.name}` : "Provision New Staff Member"}
       subtitle={
         isEditing
@@ -714,6 +1013,8 @@ const UserFormPage = () => {
           </Button>
         </div>
       </form>
+    </FormPage>
+      </div>
 
       {/* Discard Confirmation Dialog */}
       <ConfirmDialog
@@ -725,7 +1026,7 @@ const UserFormPage = () => {
         message="You have unsaved changes in this staff form. Discarding will revert all modifications."
         confirmText="Discard Changes"
       />
-    </FormPage>
+    </>
   );
 };
 

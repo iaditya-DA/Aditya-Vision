@@ -19,6 +19,8 @@ import {
   X,
   ShieldAlert,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 import FormPage from "../../components/layout/FormPage";
 import Button from "../../components/common/Button";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -165,7 +167,145 @@ const UserDetailPage = () => {
   const userPerms = Array.isArray(staff.permissions) ? staff.permissions : [];
 
   return (
-    <FormPage
+    <>
+      {/* Mobile View */}
+      <div className="md:hidden pb-10 space-y-4">
+        <MobileInnerHeader
+          title={staff.name}
+          subtitle={`${staff.role} · ${staff.code || staff.id.slice(0, 8)}`}
+          backTo="/users"
+        />
+
+        <div className="px-4 space-y-4">
+          {/* Profile Summary Card */}
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 rounded-full bg-[#fdeaea] text-[#c62828] font-bold text-base flex items-center justify-center shrink-0">
+                  {staff.name
+                    ? staff.name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()
+                    : "U"}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-bold text-base text-[#171a21] truncate">{staff.name}</h2>
+                  <p className="text-xs text-[#555d6b] truncate">{staff.role}</p>
+                </div>
+              </div>
+              <MobileStatusPill status={staff.status || "Active"} />
+            </div>
+
+            <div className="pt-3 border-t border-[#f1f3f5] space-y-2 text-sm">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#555d6b]">Mobile</span>
+                <span className="font-mono font-medium text-[#171a21]">
+                  +91 {staff.mobile || staff.phone?.slice(-10) || "—"}
+                </span>
+              </div>
+              {staff.email && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#555d6b]">Email</span>
+                  <span className="font-medium text-[#171a21] truncate">{staff.email}</span>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span className="text-[#555d6b]">Branch</span>
+                <span className="font-medium text-[#171a21] text-right">{staff.store || "Benipatti Branch"}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#555d6b]">Created</span>
+                <span className="font-medium text-[#171a21]">{formatDate(staff.createdAt)}</span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-3 border-t border-[#f1f3f5] grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(`/users/${staff.id}/edit`)}
+                className="h-11 rounded-xl bg-[#f6f7f9] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1.5"
+              >
+                <Edit className="w-4 h-4" /> Edit Profile
+              </button>
+              {isSuperAdmin && staff.id !== currentUser?.uid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setResetError("");
+                    setPasswordResetDialog(true);
+                  }}
+                  className="h-11 rounded-xl bg-[#f6f7f9] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1.5"
+                >
+                  <KeyRound className="w-4 h-4" /> Reset PW
+                </button>
+              )}
+              {staff.id !== currentUser?.uid && (
+                <button
+                  type="button"
+                  onClick={() => setStatusDialog(true)}
+                  className={`h-11 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                    staff.status === "Active"
+                      ? "bg-amber-50 text-amber-800"
+                      : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {staff.status === "Active" ? (
+                    <>
+                      <UserX className="w-4 h-4" /> Deactivate
+                    </>
+                  ) : (
+                    <>
+                      <UserCheck className="w-4 h-4" /> Activate
+                    </>
+                  )}
+                </button>
+              )}
+              {canDelete && staff.id !== currentUser?.uid && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteDialog(true)}
+                  className="h-11 rounded-xl bg-red-50 text-xs font-semibold text-[#c62828] flex items-center justify-center gap-1.5"
+                >
+                  <Trash2 className="w-4 h-4" /> Delete
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Permissions Card */}
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#555d6b]">
+              Module Permissions ({userPerms.length})
+            </h3>
+            <div className="space-y-3">
+              {Object.entries(MODULE_PERMISSIONS).map(([modKey, mod]) => {
+                const modPerms = mod.permissions.filter((p) => userPerms.includes(p.key));
+                if (modPerms.length === 0 && staff.role !== "Super Admin") return null;
+                return (
+                  <div key={modKey} className="pt-2 border-t border-[#f1f3f5] first:border-t-0 first:pt-0">
+                    <div className="text-xs font-semibold text-[#171a21] mb-1.5">{mod.label}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(staff.role === "Super Admin" ? mod.permissions : modPerms).map((p) => (
+                        <span
+                          key={p.key}
+                          className="text-[11px] font-medium bg-[#fdeaea] text-[#c62828] px-2.5 py-1 rounded-full"
+                        >
+                          {p.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block">
+        <FormPage
       title={`Staff Profile: ${staff.name}`}
       subtitle="View employee contact records, assigned role policies and authorized system modules"
       backTo="/users"
@@ -388,6 +528,8 @@ const UserDetailPage = () => {
           </div>
         </div>
       </div>
+    </FormPage>
+      </div>
 
       {/* Admin Reset Password Modal */}
       {passwordResetDialog && (
@@ -526,7 +668,7 @@ const UserDetailPage = () => {
         message="Are you sure you want to permanently remove this user account from the staff directory?"
         confirmText="Delete User"
       />
-    </FormPage>
+    </>
   );
 };
 

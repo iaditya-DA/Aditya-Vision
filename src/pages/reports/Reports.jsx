@@ -24,6 +24,7 @@ import {
   Layers,
   Sparkles,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
 import SearchBar from "../../components/common/SearchBar";
@@ -1122,9 +1123,209 @@ const Reports = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <PageHeader
+    <>
+      {/* Mobile View (37-Reports.png) */}
+      <div className="md:hidden pb-10 space-y-4">
+        <MobileInnerHeader
+          title="Reports"
+          subtitle="Analytics & exports"
+          right={
+            activeTab === "builder" && (
+              <button
+                type="button"
+                onClick={() => setSavedReportsModalOpen(true)}
+                className="h-9 px-3 rounded-xl bg-white text-[#c62828] text-xs font-bold shadow-xs"
+              >
+                Saved ({savedReports.length})
+              </button>
+            )
+          }
+        />
+
+        {/* Tabs */}
+        <div className="px-4">
+          <div className="bg-white rounded-2xl p-1 border border-[#e5e7eb] flex gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("standard")}
+              className={`flex-1 h-10 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "standard"
+                  ? "bg-[#c62828] text-white"
+                  : "text-[#555d6b]"
+              }`}
+            >
+              Standard Reports
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("builder")}
+              className={`flex-1 h-10 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "builder"
+                  ? "bg-[#c62828] text-white"
+                  : "text-[#555d6b]"
+              }`}
+            >
+              Custom Builder
+            </button>
+          </div>
+        </div>
+
+        {activeTab === "standard" ? (
+          <div className="px-4 space-y-4">
+            {/* Report Type Selector */}
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-3">
+              <label className="block text-xs font-semibold text-[#555d6b] uppercase tracking-wider">
+                Report Type
+              </label>
+              <select
+                value={standardType}
+                onChange={(e) => {
+                  setStandardType(e.target.value);
+                  setStdCurrentPage(1);
+                }}
+                className="w-full h-[46px] px-3.5 rounded-[14px] bg-[#f6f7f9] border border-[#d5d9e0] text-[15px] font-medium text-[#171a21] outline-none"
+              >
+                <option value="delivery">Delivery Operations Report</option>
+                <option value="driver-ledger">Driver Financial Ledger</option>
+                <option value="payment-summary">Payment & Payout Summary</option>
+                <option value="monthly-trend">Monthly Financial Trend</option>
+              </select>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#555d6b] mb-1">From Date</label>
+                  <input
+                    type="date"
+                    value={stdStartDate}
+                    onChange={(e) => {
+                      setStdStartDate(e.target.value);
+                      setStdCurrentPage(1);
+                    }}
+                    className="w-full h-10 px-2.5 rounded-xl bg-white border border-[#d5d9e0] text-xs text-[#171a21]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#555d6b] mb-1">To Date</label>
+                  <input
+                    type="date"
+                    value={stdEndDate}
+                    onChange={(e) => {
+                      setStdEndDate(e.target.value);
+                      setStdCurrentPage(1);
+                    }}
+                    className="w-full h-10 px-2.5 rounded-xl bg-white border border-[#d5d9e0] text-xs text-[#171a21]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2x2 Summary KPIs */}
+            <div className="grid grid-cols-2 gap-3">
+              {standardReportResult.summaryStats.map((stat, idx) => (
+                <div key={idx} className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+                  <div className="text-[11px] font-medium text-[#555d6b] truncate">{stat.label}</div>
+                  <div className="text-lg font-bold text-[#171a21] mt-1 truncate">{stat.value}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Export Buttons */}
+            <div className="grid grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={handleStandardExportCSV}
+                className="h-11 rounded-xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1"
+              >
+                <Download className="w-3.5 h-3.5 text-[#c62828]" /> CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleStandardExportExcel}
+                className="h-11 rounded-xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Excel
+              </button>
+              <button
+                type="button"
+                onClick={handleStandardExportPDF}
+                className="h-11 rounded-xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#c62828]" /> PDF
+              </button>
+              <button
+                type="button"
+                onClick={handleStandardPrint}
+                className="h-11 rounded-xl bg-white border border-[#e5e7eb] text-xs font-semibold text-[#171a21] flex items-center justify-center gap-1"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#555d6b]" /> Print
+              </button>
+            </div>
+
+            {/* Preview Cards */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#555d6b]">
+                Records ({standardReportResult.raw.length})
+              </div>
+              {stdPaginated.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+                  No records match your filters.
+                </div>
+              ) : (
+                stdPaginated.map((row, idx) => (
+                  <div key={row.id || idx} className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm text-[#171a21] truncate">
+                        {row.customerName || row.driverName || row.month || row.id}
+                      </span>
+                      {row.status && <StatusBadge status={row.status} />}
+                    </div>
+                    <p className="text-xs text-[#555d6b] truncate">
+                      {row.invoiceNumber || row.code || row.productName || `${row.orders || 0} dispatches`}
+                    </p>
+                  </div>
+                ))
+              )}
+              {standardReportResult.raw.length > PAGE_SIZE && (
+                <Pagination
+                  currentPage={stdCurrentPage}
+                  totalPages={stdTotalPages}
+                  onPageChange={setStdCurrentPage}
+                />
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="px-4 space-y-4">
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] p-4 space-y-3">
+              <div className="font-semibold text-sm text-[#171a21]">Custom Report Builder</div>
+              <p className="text-xs text-[#555d6b]">
+                {selectedColumnKeys.length} columns selected from {baseTable}. Load a saved template or use desktop for full column drag-and-drop.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSavedReportsModalOpen(true)}
+                  className="flex-1 h-11 rounded-xl bg-[#f6f7f9] text-xs font-semibold text-[#171a21]"
+                >
+                  Saved Templates ({savedReports.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSaveModalOpen(true)}
+                  className="flex-1 h-11 rounded-xl bg-[#c62828] text-white text-xs font-semibold"
+                >
+                  Save Report
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
+        {/* Page Header */}
+        <PageHeader
         title="Reports & Analytics"
         description="Comprehensive operational statements, audit ledgers, and interactive client-side report generator."
       >
@@ -1871,6 +2072,7 @@ const Reports = () => {
           )}
         </div>
       )}
+      </div>
 
       {/* MODAL: SAVE REPORT TEMPLATE */}
       <Modal
@@ -1961,7 +2163,7 @@ const Reports = () => {
           )}
         </div>
       </Modal>
-    </div>
+    </>
   );
 };
 
