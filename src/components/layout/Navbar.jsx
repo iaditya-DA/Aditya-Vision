@@ -106,6 +106,7 @@ const Navbar = () => {
   const canReports = isSuperAdmin || hasPermission("reports");
   const canSettings = isSuperAdmin || hasPermission("settings.view") || hasPermission("settings");
   const canVan = isSuperAdmin || hasPermission("van.view") || hasPermission("van");
+  const canBinUpdate = isSuperAdmin || hasPermission("binUpdate");
 
   // Group definitions with friendly one-line descriptions
   const operationsItems = [
@@ -179,6 +180,7 @@ const Navbar = () => {
 
   // Active state helpers
   const isDashboardActive = location.pathname === "/dashboard";
+  const isBinUpdateActive = location.pathname.startsWith("/bin-update");
   const isOperationsActive = ["/deliveries", "/drivers", "/van"].some(
     (p) => location.pathname === p || (p !== "/van" && location.pathname.startsWith(p)),
   );
@@ -243,6 +245,23 @@ const Navbar = () => {
                 `}
               >
                 Dashboard
+              </Link>
+            )}
+
+            {/* Standalone Display / Defective Bin Update Link */}
+            {canBinUpdate && (
+              <Link
+                to="/bin-update"
+                onClick={closeAllMenus}
+                className={`
+                  relative py-2 text-sm sm:text-base font-semibold transition-all duration-150 whitespace-nowrap
+                  ${isBinUpdateActive
+                    ? "text-[#202124] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#202124]"
+                    : "text-[#6B7280] hover:text-[#202124]"
+                  }
+                `}
+              >
+                Display / Defective Bin Update
               </Link>
             )}
 
@@ -694,6 +713,23 @@ const Navbar = () => {
                 `}
               >
                 <span>Dashboard</span>
+              </Link>
+            )}
+
+            {/* Display / Defective Bin Update Link (Mobile) */}
+            {canBinUpdate && (
+              <Link
+                to="/bin-update"
+                onClick={closeAllMenus}
+                className={`
+                  flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors
+                  ${isBinUpdateActive
+                    ? "bg-[#E53935] text-white shadow-2xs"
+                    : "text-[#202124] hover:bg-gray-50"
+                  }
+                `}
+              >
+                <span>Display / Defective Bin Update</span>
               </Link>
             )}
 

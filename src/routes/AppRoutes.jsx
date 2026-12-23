@@ -25,6 +25,7 @@ import SettingsPage from "../pages/settings/SettingsPage";
 import DataManagementPage from "../pages/settings/DataManagementPage";
 import VanSearchPage from "../pages/van/VanSearchPage";
 import VanAdminPage from "../pages/van/VanAdminPage";
+import BinUpdatePage from "../pages/bin-update/BinUpdatePage";
 import AboutDeveloper from "../pages/AboutDeveloper";
 import AccessDenied from "../pages/AccessDenied";
 import NotFound from "../pages/NotFound";
@@ -316,6 +317,16 @@ const AppRoutes = () => {
           element={
             <PermissionRoute superAdminOnly={true}>
               <VanAdminPage />
+            </PermissionRoute>
+          }
+        />
+
+        {/* DISPLAY / DEFECTIVE BIN UPDATE */}
+        <Route
+          path="/bin-update"
+          element={
+            <PermissionRoute permissionKey="binUpdate">
+              <BinUpdatePage />
             </PermissionRoute>
           }
         />

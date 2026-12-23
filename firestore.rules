@@ -186,5 +186,146 @@ service cloud.firestore {
         // `extra` field is optional and must be a map if present
       }
     }
+
+    // =========================================================================
+    // Display / Defective Bin Update Module
+    // =========================================================================
+    function canApproveBin() {
+      return isSuperAdmin() || hasPermission('binUpdate.approve');
+    }
+
+    function canViewBinStock() {
+      return isSuperAdmin() || hasPermission('binUpdate.viewStock') || hasPermission('binUpdate.approve');
+    }
+
+    function userMatchesBranch(branchVal) {
+      return branchVal is string &&
+        branchVal.size() > 0 &&
+        (
+          ('store' in getUserData() && getUserData().store is string && branchVal == getUserData().store) ||
+          ('assignedStore' in getUserData() && getUserData().assignedStore is string && branchVal == getUserData().assignedStore)
+        );
+    }
+
+    function isValidBinStockTransition(reqData, prevDisplay, prevDefective, nextData) {
+      return (
+        (reqData.action == 'display_add' &&
+          nextData.displayQty == prevDisplay + reqData.quantity &&
+          nextData.defectiveQty == prevDefective) ||
+        (reqData.action == 'display_remove' &&
+          nextData.displayQty == prevDisplay - reqData.quantity &&
+          nextData.defectiveQty == prevDefective) ||
+        (reqData.action == 'defective_add' &&
+          nextData.defectiveQty == prevDefective + reqData.quantity &&
+          nextData.displayQty == prevDisplay) ||
+        (reqData.action == 'defective_remove' &&
+          nextData.defectiveQty == prevDefective - reqData.quantity &&
+          nextData.displayQty == prevDisplay)
+      );
+    }
+
+    function isAuthorizedBinStockWrite(prevDisplay, prevDefective) {
+      return canApproveBin() &&
+        request.resource.data.displayQty is int &&
+        request.resource.data.displayQty >= 0 &&
+        request.resource.data.defectiveQty is int &&
+        request.resource.data.defectiveQty >= 0 &&
+        request.resource.data.lastRequestId is string &&
+        request.resource.data.lastRequestId.size() > 0 &&
+        request.resource.data.lastTransactionId is string &&
+        request.resource.data.lastTransactionId.size() > 0 &&
+        exists(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)) &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)).data.status == 'Approved' &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)).data.branch == request.resource.data.branch &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)).data.brandKey == request.resource.data.brandKey &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)).data.modelCode == request.resource.data.modelCode &&
+        existsAfter(/databases/$(database)/documents/binTransactions/$(request.resource.data.lastTransactionId)) &&
+        getAfter(/databases/$(database)/documents/binTransactions/$(request.resource.data.lastTransactionId)).data.requestId == request.resource.data.lastRequestId &&
+        getAfter(/databases/$(database)/documents/binTransactions/$(request.resource.data.lastTransactionId)).data.status == 'Approved' &&
+        isValidBinStockTransition(
+          get(/databases/$(database)/documents/binRequests/$(request.resource.data.lastRequestId)).data,
+          prevDisplay,
+          prevDefective,
+          request.resource.data
+        );
+    }
+
+    match /binRequests/{requestId} {
+      allow read: if canApproveBin() ||
+        canViewBinStock() ||
+        (isStaff() && resource.data.requestedBy == request.auth.uid);
+
+      allow create: if isStaff() &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        userMatchesBranch(request.resource.data.branch) &&
+        request.resource.data.brandKey is string &&
+        request.resource.data.brandKey.size() > 0 &&
+        request.resource.data.modelCode is string &&
+        request.resource.data.modelCode.size() > 0 &&
+        request.resource.data.quantity is int &&
+        request.resource.data.quantity > 0 &&
+        request.resource.data.action in ['display_add', 'display_remove', 'defective_add', 'defective_remove'] &&
+        (
+          (request.resource.data.action in ['display_add', 'display_remove'] && request.resource.data.binType == 'display') ||
+          (request.resource.data.action in ['defective_add', 'defective_remove'] && request.resource.data.binType == 'defective')
+        ) &&
+        request.resource.data.reviewedBy == null &&
+        request.resource.data.reviewedByName == null &&
+        request.resource.data.reviewedAt == null &&
+        request.resource.data.rejectionReason == null &&
+        request.resource.data.transactionId == null;
+
+      allow update: if canApproveBin() &&
+        resource.data.status == 'Pending' &&
+        request.resource.data.status in ['Approved', 'Rejected'] &&
+        request.resource.data.reviewedBy == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'rejectionReason', 'transactionId'
+        ]) &&
+        request.resource.data.transactionId is string &&
+        request.resource.data.transactionId.size() > 0 &&
+        existsAfter(/databases/$(database)/documents/binTransactions/$(request.resource.data.transactionId)) &&
+        (
+          (request.resource.data.status == 'Rejected' &&
+            request.resource.data.rejectionReason is string &&
+            request.resource.data.rejectionReason.trim().size() > 0) ||
+          (request.resource.data.status == 'Approved' &&
+            request.resource.data.rejectionReason == null)
+        );
+
+      allow delete: if false;
+    }
+
+    match /binStock/{stockId} {
+      allow read: if canViewBinStock() ||
+        (isStaff() && (resource == null || userMatchesBranch(resource.data.branch)));
+
+      allow create: if isAuthorizedBinStockWrite(0, 0);
+
+      allow update: if request.resource.data.branch == resource.data.branch &&
+        request.resource.data.brandKey == resource.data.brandKey &&
+        request.resource.data.modelCode == resource.data.modelCode &&
+        isAuthorizedBinStockWrite(resource.data.displayQty, resource.data.defectiveQty);
+
+      allow delete: if false;
+    }
+
+    match /binTransactions/{txId} {
+      allow read: if canViewBinStock() ||
+        (isStaff() && resource.data.staffUid == request.auth.uid);
+
+      allow create: if canApproveBin() &&
+        request.resource.data.requestId is string &&
+        request.resource.data.requestId.size() > 0 &&
+        request.resource.data.status in ['Approved', 'Rejected'] &&
+        request.resource.data.adminUid == request.auth.uid &&
+        exists(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)) &&
+        get(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == 'Pending' &&
+        getAfter(/databases/$(database)/documents/binRequests/$(request.resource.data.requestId)).data.status == request.resource.data.status;
+
+      allow update, delete: if false;
+    }
   }
 }

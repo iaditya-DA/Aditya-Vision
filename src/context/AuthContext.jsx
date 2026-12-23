@@ -109,6 +109,18 @@ export const AuthProvider = ({ children }) => {
           normalizePhone(userData.phone) ||
           (isSyntheticInternalEmail(fbUser.email) ? normalizePhone(fbUser.email.split("@")[0]) : "");
 
+        const rawAssignedStore = String(userData.store || userData.assignedStore || "").trim();
+        const rawPermissions = Array.isArray(userData.permissions)
+          ? userData.permissions
+          : isSuper
+            ? ALL_PERMISSIONS.map((p) => p.key)
+            : [];
+
+        // Ensure existing active staff accounts automatically receive binUpdate.view & binUpdate.create
+        const effectivePermissions = isSuper
+          ? rawPermissions
+          : Array.from(new Set([...rawPermissions, "binUpdate.view", "binUpdate.create"]));
+
         const currentUser = {
           id: fbUser.uid,
           uid: fbUser.uid,
@@ -119,11 +131,13 @@ export const AuthProvider = ({ children }) => {
           email: userData.email || (isSyntheticInternalEmail(fbUser.email) ? "" : fbUser.email || ""),
           role: userRole,
           roleId: userData.roleId || (isSuper ? "role_super_admin" : null),
-          permissions: userData.permissions || (isSuper ? ALL_PERMISSIONS.map((p) => p.key) : []),
+          permissions: effectivePermissions,
           status: userData.status || "Active",
           isActive: !isInactive,
-          store: userData.store || userData.assignedStore || "Benipatti Branch",
-          assignedStore: userData.assignedStore || userData.store || "Benipatti Branch",
+          store: rawAssignedStore || "Benipatti Branch",
+          assignedStore: rawAssignedStore || "Benipatti Branch",
+          rawStore: rawAssignedStore,
+          hasAssignedStore: Boolean(rawAssignedStore),
           joinedDate: userData.joinedDate || "",
         };
 
@@ -255,6 +269,15 @@ export const AuthProvider = ({ children }) => {
         userPerms.includes("payments.create") ||
         userPerms.includes("payments.approvePayments") ||
         userPerms.includes("payments")
+      );
+    }
+    if (permissionKey === "binUpdate") {
+      return (
+        userPerms.includes("binUpdate.view") ||
+        userPerms.includes("binUpdate.create") ||
+        userPerms.includes("binUpdate.approve") ||
+        userPerms.includes("binUpdate.viewStock") ||
+        userPerms.includes("binUpdate")
       );
     }
     if (permissionKey === "reports") {

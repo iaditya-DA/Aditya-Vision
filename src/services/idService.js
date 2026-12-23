@@ -38,6 +38,8 @@ export async function generateEntityId(entity, existingTx = null) {
       payment: { docId: "paymentHistory", prefix: "PAY", pad: 4 },
       user: { docId: "users", prefix: "USR", pad: 4 },
       role: { docId: "roles", prefix: "ROLE", pad: 3 },
+      binRequest: { docId: "binRequests", prefix: "BIN", pad: 4 },
+      binTransaction: { docId: "binTransactions", prefix: "BTX", pad: 4 },
     };
 
     const cfg = configs[entity];
