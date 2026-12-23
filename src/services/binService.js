@@ -439,6 +439,23 @@ export async function getAllBinStock() {
 }
 
 /**
+ * Fetches Display & Defective totals for a single branch (allowed for Staff of that branch).
+ */
+export async function getBranchBinTotals(branch) {
+  if (!branch) return { displayTotal: 0, defectiveTotal: 0 };
+  const q = query(collection(db, "binStock"), where("branch", "==", branch));
+  const snap = await getDocs(q);
+  let displayTotal = 0;
+  let defectiveTotal = 0;
+  snap.docs.forEach((d) => {
+    const data = d.data();
+    displayTotal += Number(data.displayQty) || 0;
+    defectiveTotal += Number(data.defectiveQty) || 0;
+  });
+  return { displayTotal, defectiveTotal };
+}
+
+/**
  * Dynamically builds a deduplicated sorted list of branches from users, binStock, and binRequests.
  */
 export async function getDynamicBranches({ existingRequests = [], existingStock = [] } = {}) {

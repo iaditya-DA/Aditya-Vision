@@ -1,17 +1,6 @@
-import { createContext, useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
-
-export const PwaContext = createContext({
-  isOnline: true,
-  needRefresh: false,
-  updateApp: () => {},
-  canInstall: false,
-  isIos: false,
-  isInstalled: false,
-  showIosHelp: false,
-  setShowIosHelp: () => {},
-  promptInstall: async () => false,
-});
+import { PwaContext } from "./pwaContextDef";
 
 function detectIsIos() {
   if (typeof window === "undefined") return false;
