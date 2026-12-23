@@ -1,9 +1,51 @@
+import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { WifiOff, RefreshCw, Download, Share, PlusSquare, X } from "lucide-react";
 import { usePwaStatus } from "../../hooks/usePwaStatus";
 
+const FORM_ROUTE_REGEX = /\/(new|edit|record|status)(\/|$)/i;
+
+function isInputFocused() {
+  if (typeof document === "undefined") return false;
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    el.isContentEditable
+  );
+}
+
 export const PwaStatusBanners = () => {
-  const { isOnline, needRefresh, updateApp, showIosHelp, setShowIosHelp } =
-    usePwaStatus();
+  const {
+    isOnline,
+    needRefresh,
+    updateApp,
+    isIos,
+    showIosHelp,
+    setShowIosHelp,
+    promptInstall,
+    isAutoPopupEligible,
+    dismissInstallPopup,
+    markIosInstalled,
+  } = usePwaStatus();
+  const { pathname } = useLocation();
+  const [inputFocused, setInputFocused] = useState(isInputFocused);
+
+  useEffect(() => {
+    const syncFocus = () => setInputFocused(isInputFocused());
+    document.addEventListener("focusin", syncFocus);
+    document.addEventListener("focusout", syncFocus);
+    return () => {
+      document.removeEventListener("focusin", syncFocus);
+      document.removeEventListener("focusout", syncFocus);
+    };
+  }, []);
+
+  const isFillingForm = inputFocused || FORM_ROUTE_REGEX.test(pathname);
+  const showInstallPopup = isAutoPopupEligible && !isFillingForm && !showIosHelp;
 
   return (
     <>
@@ -41,7 +83,115 @@ export const PwaStatusBanners = () => {
         </div>
       )}
 
-      {/* iPhone Add to Home Screen Instructions Modal */}
+      {/* Mobile Web Install App Bottom Sheet Popup */}
+      {showInstallPopup && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-xs"
+          onClick={dismissInstallPopup}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="install-pwa-title"
+            className="w-full bg-white rounded-t-3xl p-5 shadow-2xl border-t border-[#e5e7eb] space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto" />
+
+            <div className="flex items-start gap-3.5">
+              <img
+                src="/icons/icon-192x192.png"
+                alt="Aditya Vision"
+                className="w-12 h-12 rounded-2xl border border-rose-100 shrink-0 object-cover"
+              />
+              <div className="flex-1 min-w-0">
+                <h3 id="install-pwa-title" className="text-base font-bold text-[#171a21]">
+                  Install Aditya Vision
+                </h3>
+                <p className="text-xs text-[#555d6b] mt-0.5 leading-snug">
+                  Open faster from your home screen with full-screen app access.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissInstallPopup}
+                className="w-10 h-10 -mr-1 -mt-1 rounded-xl flex items-center justify-center text-[#555d6b] hover:bg-gray-100 cursor-pointer shrink-0"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {isIos ? (
+              <>
+                <ol className="space-y-2 text-xs text-[#171a21]">
+                  <li className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#f6f7f9]">
+                    <span className="w-5 h-5 rounded-full bg-[#c62828] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      1
+                    </span>
+                    <span>
+                      In <strong>Safari</strong>, tap the{" "}
+                      <strong className="inline-flex items-center gap-1">
+                        Share <Share className="w-3.5 h-3.5 inline text-[#c62828]" />
+                      </strong>{" "}
+                      button.
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#f6f7f9]">
+                    <span className="w-5 h-5 rounded-full bg-[#c62828] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      2
+                    </span>
+                    <span>
+                      Tap{" "}
+                      <strong className="inline-flex items-center gap-1">
+                        Add to Home Screen <PlusSquare className="w-3.5 h-3.5 inline text-[#c62828]" />
+                      </strong>{" "}
+                      and then <strong>Add</strong>.
+                    </span>
+                  </li>
+                </ol>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={dismissInstallPopup}
+                    className="h-12 rounded-2xl border border-[#d5d9e0] bg-white text-sm font-semibold text-[#171a21] cursor-pointer"
+                  >
+                    Not now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={markIosInstalled}
+                    className="h-12 rounded-2xl bg-[#c62828] text-white text-sm font-bold cursor-pointer"
+                  >
+                    I have installed it
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={dismissInstallPopup}
+                  className="h-12 rounded-2xl border border-[#d5d9e0] bg-white text-sm font-semibold text-[#171a21] cursor-pointer"
+                >
+                  Not now
+                </button>
+                <button
+                  type="button"
+                  onClick={promptInstall}
+                  className="h-12 rounded-2xl bg-[#c62828] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Install</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* iPhone Add to Home Screen Instructions Modal (Manual trigger from More / Login) */}
       {showIosHelp && (
         <div
           className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 backdrop-blur-xs p-0 md:p-4"
@@ -97,13 +247,22 @@ export const PwaStatusBanners = () => {
               </li>
             </ol>
 
-            <button
-              type="button"
-              onClick={() => setShowIosHelp(false)}
-              className="w-full h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold cursor-pointer"
-            >
-              Got it
-            </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowIosHelp(false)}
+                className="h-[52px] rounded-2xl border border-[#d5d9e0] bg-white text-sm font-semibold text-[#171a21] cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={markIosInstalled}
+                className="h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold cursor-pointer"
+              >
+                I have installed it
+              </button>
+            </div>
           </div>
         </div>
       )}

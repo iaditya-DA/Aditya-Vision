@@ -28,6 +28,13 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: '/',
         scope: '/',
+        prefer_related_applications: false,
+        related_applications: [
+          {
+            platform: 'webapp',
+            url: 'https://aditya-vision.vercel.app/manifest.webmanifest',
+          },
+        ],
         icons: [
           {
             src: '/icons/icon-192x192.png',
