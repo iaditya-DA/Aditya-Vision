@@ -73,6 +73,7 @@ const AboutDeveloper = () => {
       {/* Mobile View (07-About.png) */}
       <div className="md:hidden pb-8 space-y-4">
         <MobileInnerHeader
+          fallbackTo="/dashboard?more=1"
           title="About Developer"
           subtitle="The team behind this portal"
         />

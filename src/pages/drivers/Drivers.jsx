@@ -575,7 +575,7 @@ const Drivers = () => {
       {/* =================================================================== */}
       <div className="md:hidden pb-20 space-y-3">
         <MobileInnerHeader
-          fallbackTo="/dashboard"
+          fallbackTo="/dashboard?more=1"
           title="Fleet Drivers"
           subtitle="Exports: CSV, Excel, PDF"
         />

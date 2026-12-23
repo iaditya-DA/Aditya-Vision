@@ -1138,6 +1138,7 @@ const Reports = () => {
       {/* Mobile View (37-Reports.png) */}
       <div className="md:hidden pb-10 space-y-4">
         <MobileInnerHeader
+          fallbackTo="/dashboard?more=1"
           title="Reports"
           subtitle="Analytics & exports"
           right={

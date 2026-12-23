@@ -1001,6 +1001,7 @@ const VanAdminPage = () => {
       {/* =================================================================== */}
       <div className="md:hidden space-y-4 pb-8">
         <MobileInnerHeader
+          fallbackTo="/dashboard?more=1"
           title="VAN Management"
           subtitle="Super Admin only"
         />

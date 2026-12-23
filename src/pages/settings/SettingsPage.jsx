@@ -323,6 +323,7 @@ const SettingsPage = () => {
       <div className="md:hidden">
         {!mobileSectionOpen ? (
           <MobileInnerHeader
+            fallbackTo="/dashboard?more=1"
             title="Settings"
             subtitle="Store & system configuration"
           />

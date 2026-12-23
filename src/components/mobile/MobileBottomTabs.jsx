@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Home,
   Package,
@@ -26,11 +26,35 @@ import MobileNotificationsSheet from "./MobileNotificationsSheet";
 
 const MobileBottomTabs = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, logout, isSuperAdmin, hasPermission } = useAuth();
   const { canInstall, isInstalled } = usePwaStatus();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const searchParams = new URLSearchParams(location.search);
+  const moreOpen = searchParams.get("more") === "1";
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+
+  const openMore = () => {
+    const next = new URLSearchParams(location.search);
+    next.set("more", "1");
+    navigate(`${location.pathname}?${next.toString()}`);
+  };
+
+  const closeMore = () => {
+    if (!moreOpen) return;
+    if (
+      window.history.state &&
+      typeof window.history.state.idx === "number" &&
+      window.history.state.idx > 0
+    ) {
+      navigate(-1);
+    } else {
+      const next = new URLSearchParams(location.search);
+      next.delete("more");
+      const qs = next.toString();
+      navigate(`${location.pathname}${qs ? `?${qs}` : ""}`, { replace: true });
+    }
+  };
 
   useEffect(() => {
     const unsub = subscribeUserNotifications(user, (list) => {
@@ -205,7 +229,12 @@ const MobileBottomTabs = () => {
               <Link
                 key={tab.key}
                 to={tab.path}
-                onClick={() => setMoreOpen(false)}
+                onClick={(e) => {
+                  if (moreOpen && tab.match(location.pathname)) {
+                    e.preventDefault();
+                    closeMore();
+                  }
+                }}
                 className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
                   active ? "text-[#c62828]" : "text-[#555d6b]"
                 }`}
@@ -230,7 +259,7 @@ const MobileBottomTabs = () => {
 
           <button
             type="button"
-            onClick={() => setMoreOpen((prev) => !prev)}
+            onClick={() => (moreOpen ? closeMore() : openMore())}
             className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] cursor-pointer transition-colors ${
               isMoreActive ? "text-[#c62828]" : "text-[#555d6b]"
             }`}
@@ -299,7 +328,6 @@ const MobileBottomTabs = () => {
                       <Link
                         key={tile.path}
                         to={tile.path}
-                        onClick={() => setMoreOpen(false)}
                         className="bg-white rounded-2xl border border-[#e5e7eb] p-3 flex flex-col items-center justify-center gap-2 text-center min-h-[104px] active:bg-gray-50"
                       >
                         <span
@@ -329,7 +357,6 @@ const MobileBottomTabs = () => {
                       <Link
                         key={tile.path}
                         to={tile.path}
-                        onClick={() => setMoreOpen(false)}
                         className="bg-white rounded-2xl border border-[#e5e7eb] p-3 flex flex-col items-center justify-center gap-2 text-center min-h-[104px] active:bg-gray-50"
                       >
                         <span
@@ -356,7 +383,6 @@ const MobileBottomTabs = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setMoreOpen(false);
                   logout();
                 }}
                 className="w-full h-[52px] rounded-2xl bg-white border border-[#f5c2c7] text-[#c62828] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
