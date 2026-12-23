@@ -88,6 +88,16 @@ export const MODULE_PERMISSIONS = {
       { key: "van.manage", label: "Manage VAN Catalogues", description: "Upload PDF price lists, configure presets and publish item codes", sensitive: true },
     ],
   },
+  binUpdate: {
+    label: "Display / Defective Bin Update",
+    description: "Submit, approve, and track Display and Defective bin stock updates per branch",
+    permissions: [
+      { key: "binUpdate.view", label: "View Bin Update", description: "Access Display / Defective Bin Update page and view own requests" },
+      { key: "binUpdate.create", label: "Submit Bin Requests", description: "Submit Display and Defective bin add/remove requests for own branch" },
+      { key: "binUpdate.approve", label: "Approve / Reject Bin Requests", description: "Review, approve, or reject staff bin update requests", sensitive: true },
+      { key: "binUpdate.viewStock", label: "View Bin Stock Dashboard", description: "View Display and Defective stock across all branches, brands, and models" },
+    ],
+  },
 };
 
 /**
@@ -133,6 +143,8 @@ export const SYSTEM_ROLES = [
       "reports.export",
       "users.view",
       "van.view",
+      "binUpdate.view",
+      "binUpdate.create",
     ],
     isSystem: true,
   },
@@ -147,6 +159,8 @@ export const SYSTEM_ROLES = [
       "deliveries.edit",
       "drivers.view",
       "van.view",
+      "binUpdate.view",
+      "binUpdate.create",
     ],
     isSystem: true,
   },
@@ -167,6 +181,8 @@ export const SYSTEM_ROLES = [
       "payments.voidPayments",
       "reports.view",
       "reports.export",
+      "binUpdate.view",
+      "binUpdate.create",
     ],
     isSystem: true,
   },
@@ -179,6 +195,8 @@ export const SYSTEM_ROLES = [
       "deliveries.view",
       "deliveries.create",
       "van.view",
+      "binUpdate.view",
+      "binUpdate.create",
     ],
     isSystem: true,
   },

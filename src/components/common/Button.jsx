@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 
 const Button = ({
   children,
@@ -9,11 +10,13 @@ const Button = ({
   iconPosition = "left",
   loading = false,
   disabled = false,
+  allowOffline = false,
   fullWidth = false,
   className = "",
   onClick,
   ...props
 }) => {
+  const { isOnline } = usePwaStatus();
   const baseStyles =
     "inline-flex items-center justify-center font-medium transition-all duration-150 rounded-lg cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed";
 
@@ -38,12 +41,14 @@ const Button = ({
       "bg-[#16A34A] hover:bg-emerald-700 text-white shadow-xs focus:ring-emerald-500",
   };
 
-  const isDisabled = disabled || loading;
+  const offlineBlocked = type === "submit" && !isOnline && !allowOffline;
+  const isDisabled = disabled || loading || offlineBlocked;
 
   return (
     <button
       type={type}
       disabled={isDisabled}
+      title={offlineBlocked ? "No internet connection" : props.title}
       onClick={onClick}
       className={`
         ${baseStyles}

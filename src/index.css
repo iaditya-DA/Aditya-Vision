@@ -16,6 +16,14 @@
   --color-brand-warning: #f59e0b;
   --color-brand-danger: #dc2626;
   --color-brand-info: #2563eb;
+
+  /* Mobile PWA Design System Tokens */
+  --color-app-red: #c62828;
+  --color-app-dark: #171a21;
+  --color-app-secondary: #555d6b;
+  --color-app-bg: #f6f7f9;
+  --color-app-border: #e5e7eb;
+  --color-app-border-strong: #d5d9e0;
 }
 
 @layer base {
@@ -73,4 +81,19 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
+}
+
+/* Mobile PWA (< 768px) App-Like Defaults */
+@media (max-width: 767px) {
+  body {
+    background-color: #f6f7f9;
+    color: #171a21;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }

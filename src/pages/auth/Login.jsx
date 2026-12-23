@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2, ShieldAlert, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
+import { InstallAppButton } from "../../components/pwa/PwaStatusBanners";
 
 // Regex matching Unicode extended pictographic emojis, flags, skin tone modifiers, and combining joiners/selectors
 // eslint-disable-next-line no-misleading-character-class
@@ -15,6 +17,7 @@ const stripEmojis = (str) => str.replace(EMOJI_GLOBAL_PATTERN, "");
 const Login = () => {
   const navigate = useNavigate();
   const { login, isAuthenticated, authError, setAuthError } = useAuth();
+  const { isOnline } = usePwaStatus();
 
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
@@ -237,11 +240,12 @@ const Login = () => {
           )}
 
           {/* Submit Button */}
-          <div className="pt-2">
+          <div className="pt-2 space-y-3">
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full h-11 rounded-lg bg-[#E53935] hover:bg-[#C62828] text-white text-sm font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-xs focus:outline-none focus:ring-2 focus:ring-[#E53935] focus:ring-offset-1"
+              disabled={isSubmitting || !isOnline}
+              title={!isOnline ? "No internet connection" : undefined}
+              className="w-full h-12 md:h-11 rounded-2xl md:rounded-lg bg-[#E53935] hover:bg-[#C62828] text-white text-sm font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-xs focus:outline-none focus:ring-2 focus:ring-[#E53935] focus:ring-offset-1"
             >
               {isSubmitting ? (
                 <>
@@ -252,6 +256,7 @@ const Login = () => {
                 <span>LOGIN</span>
               )}
             </button>
+            <InstallAppButton className="w-full" />
           </div>
         </form>
       </div>

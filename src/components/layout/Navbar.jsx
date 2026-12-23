@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { InstallAppButton } from "../pwa/PwaStatusBanners";
 import { subscribeUserNotifications, markNotificationAsRead, markAllNotificationsAsRead } from "../../services/notificationService";
 
 const Navbar = () => {
@@ -106,6 +107,7 @@ const Navbar = () => {
   const canReports = isSuperAdmin || hasPermission("reports");
   const canSettings = isSuperAdmin || hasPermission("settings.view") || hasPermission("settings");
   const canVan = isSuperAdmin || hasPermission("van.view") || hasPermission("van");
+  const canBinUpdate = isSuperAdmin || hasPermission("binUpdate");
 
   // Group definitions with friendly one-line descriptions
   const operationsItems = [
@@ -179,6 +181,7 @@ const Navbar = () => {
 
   // Active state helpers
   const isDashboardActive = location.pathname === "/dashboard";
+  const isBinUpdateActive = location.pathname.startsWith("/bin-update");
   const isOperationsActive = ["/deliveries", "/drivers", "/van"].some(
     (p) => location.pathname === p || (p !== "/van" && location.pathname.startsWith(p)),
   );
@@ -204,7 +207,7 @@ const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-white/95 backdrop-blur-xs border-b border-[#E5E7EB]/80 shadow-2xs">
+    <header className="hidden md:block sticky top-0 z-30 w-full bg-white/95 backdrop-blur-xs border-b border-[#E5E7EB]/80 shadow-2xs">
       <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
         {/* ========================================================= */}
         {/* 1. LEFT COLUMN: Official Logo */}
@@ -243,6 +246,23 @@ const Navbar = () => {
                 `}
               >
                 Dashboard
+              </Link>
+            )}
+
+            {/* Standalone Display / Defective Bin Update Link */}
+            {canBinUpdate && (
+              <Link
+                to="/bin-update"
+                onClick={closeAllMenus}
+                className={`
+                  relative py-2 text-sm sm:text-base font-semibold transition-all duration-150 whitespace-nowrap
+                  ${isBinUpdateActive
+                    ? "text-[#202124] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#202124]"
+                    : "text-[#6B7280] hover:text-[#202124]"
+                  }
+                `}
+              >
+                Display / Defective Bin Update
               </Link>
             )}
 
@@ -614,6 +634,9 @@ const Navbar = () => {
 
                 {/* Profile Links */}
                 <div className="py-1">
+                  <div className="px-3 py-1.5">
+                    <InstallAppButton variant="pill" className="w-full justify-center" />
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -694,6 +717,23 @@ const Navbar = () => {
                 `}
               >
                 <span>Dashboard</span>
+              </Link>
+            )}
+
+            {/* Display / Defective Bin Update Link (Mobile) */}
+            {canBinUpdate && (
+              <Link
+                to="/bin-update"
+                onClick={closeAllMenus}
+                className={`
+                  flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors
+                  ${isBinUpdateActive
+                    ? "bg-[#E53935] text-white shadow-2xs"
+                    : "text-[#202124] hover:bg-gray-50"
+                  }
+                `}
+              >
+                <span>Display / Defective Bin Update</span>
               </Link>
             )}
 

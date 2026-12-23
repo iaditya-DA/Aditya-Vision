@@ -20,6 +20,9 @@ import { exportToCSV } from "../../utils/exportUtils";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { getDeliveriesPaged, getDashboardKpiStats } from "../../services/deliveryService";
 import { getDriversPaged } from "../../services/driverService";
+import MobileRedHeader from "../../components/mobile/MobileRedHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
+import MobileCardSkeleton from "../../components/mobile/MobileCardSkeleton";
 
 const Dashboard = () => {
   const toast = useToast();
@@ -199,7 +202,123 @@ const Dashboard = () => {
   }, [deliveries]);
 
   return (
-    <div className="relative z-10 space-y-6">
+    <div className="relative z-10">
+      {/* =================================================================== */}
+      {/* MOBILE APP HOME VIEW (< 768px)                                      */}
+      {/* =================================================================== */}
+      <div className="md:hidden space-y-5">
+        <MobileRedHeader
+          title={`Namaste, ${(user?.name || "Team").split(" ")[0]}`}
+          subtitle={user?.rawStore || user?.store || "Aditya Vision"}
+          badgeText={user?.role || "Staff"}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-4 shadow-sm">
+              <div className="text-xs font-medium text-[#555d6b]">
+                Total Deliveries
+              </div>
+              {loading ? (
+                <div className="h-8 w-14 bg-gray-200 animate-pulse rounded mt-1.5" />
+              ) : (
+                <div className="text-[28px] font-extrabold text-[#171a21] leading-tight mt-1 tabular-nums">
+                  {totalDeliveriesCount}
+                </div>
+              )}
+              <div className="text-xs text-[#555d6b] mt-0.5">
+                {deliveredDeliveriesCount} delivered
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-4 shadow-sm">
+              <div className="text-xs font-medium text-[#555d6b]">
+                Active Drivers
+              </div>
+              {loading ? (
+                <div className="h-8 w-14 bg-gray-200 animate-pulse rounded mt-1.5" />
+              ) : (
+                <div className="text-[28px] font-extrabold text-[#171a21] leading-tight mt-1 tabular-nums">
+                  {activeDriversCount}
+                </div>
+              )}
+              <div className="text-xs text-[#555d6b] mt-0.5">
+                of {totalDriversCount} drivers
+              </div>
+            </div>
+          </div>
+        </MobileRedHeader>
+
+        {/* Primary Action Button */}
+        {canCreateDelivery ? (
+          <Link
+            to="/deliveries/new"
+            className="w-full h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition-transform"
+          >
+            <PackagePlus className="w-5 h-5" />
+            <span>New Delivery</span>
+          </Link>
+        ) : (
+          <Link
+            to="/bin-update"
+            className="w-full h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition-transform"
+          >
+            <PackagePlus className="w-5 h-5" />
+            <span>Display / Defective Bin</span>
+          </Link>
+        )}
+
+        {/* Recent Deliveries Cards */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#171a21]">
+              Recent deliveries
+            </h2>
+            <Link
+              to="/deliveries"
+              className="text-xs font-semibold text-[#c62828] min-h-[44px] inline-flex items-center"
+            >
+              View all
+            </Link>
+          </div>
+
+          {loading ? (
+            <MobileCardSkeleton count={3} />
+          ) : filteredLatestDeliveries.length === 0 ? (
+            <div className="bg-white rounded-[18px] border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+              No deliveries recorded yet.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredLatestDeliveries.slice(0, 6).map((del) => (
+                <Link
+                  key={del.id}
+                  to={`/deliveries/${del.id}`}
+                  className="block bg-white rounded-[18px] border border-[#e5e7eb] p-4 active:bg-gray-50 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#171a21] truncate">
+                        {del.customerName || "Customer"}
+                      </div>
+                      <div className="text-xs text-[#555d6b] truncate mt-0.5">
+                        {del.productName || del.category || "Order"} · {del.id}
+                      </div>
+                      <div className="text-[11px] text-[#555d6b] mt-1">
+                        {formatDate(del.deliveryDate)} · {del.driverName || "Unassigned"}
+                      </div>
+                    </div>
+                    <MobileStatusPill status={del.status} />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block space-y-6">
       {/* Greeting Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -469,6 +588,7 @@ const Dashboard = () => {
             </span>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
