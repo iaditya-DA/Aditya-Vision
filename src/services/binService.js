@@ -3,7 +3,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  setDoc,
   query,
   where,
   orderBy,
@@ -53,8 +52,19 @@ export const BIN_ACTION_META = {
   },
 };
 
+export const MAX_BIN_QUANTITY = 20;
+
 function encodeKeyPart(value) {
   return encodeURIComponent(String(value || "").trim()).replace(/\./g, "%2E");
+}
+
+export function encodeSerialDocId(serial) {
+  return encodeKeyPart(String(serial || "").trim().toUpperCase());
+}
+
+export function normalizeSerialNumbers(serials) {
+  if (!Array.isArray(serials)) return [];
+  return serials.map((s) => String(s || "").trim().toUpperCase());
 }
 
 /**
@@ -126,6 +136,8 @@ export async function searchModelsForBinAction({
         companyName: item.brandName,
         displayQty: Number(item.displayQty) || 0,
         defectiveQty: Number(item.defectiveQty) || 0,
+        displaySerials: Array.isArray(item.displaySerials) ? item.displaySerials : [],
+        defectiveSerials: Array.isArray(item.defectiveSerials) ? item.defectiveSerials : [],
         fromBinStock: true,
       }))
       .slice(0, 30);
@@ -142,12 +154,24 @@ export async function searchModelsForBinAction({
  */
 export async function getBinStockItem(branch, brandKey, modelCode) {
   if (!branch || !brandKey || !modelCode) {
-    return { displayQty: 0, defectiveQty: 0, exists: false };
+    return {
+      displayQty: 0,
+      defectiveQty: 0,
+      displaySerials: [],
+      defectiveSerials: [],
+      exists: false,
+    };
   }
   const stockId = getBinStockDocId(branch, brandKey, modelCode);
   const snap = await getDoc(doc(db, "binStock", stockId));
   if (!snap.exists()) {
-    return { displayQty: 0, defectiveQty: 0, exists: false };
+    return {
+      displayQty: 0,
+      defectiveQty: 0,
+      displaySerials: [],
+      defectiveSerials: [],
+      exists: false,
+    };
   }
   const data = snap.data();
   return {
@@ -155,6 +179,8 @@ export async function getBinStockItem(branch, brandKey, modelCode) {
     ...data,
     displayQty: Number(data.displayQty) || 0,
     defectiveQty: Number(data.defectiveQty) || 0,
+    displaySerials: Array.isArray(data.displaySerials) ? data.displaySerials : [],
+    defectiveSerials: Array.isArray(data.defectiveSerials) ? data.defectiveSerials : [],
     exists: true,
   };
 }
@@ -169,6 +195,7 @@ export async function submitBinRequest({
   model,
   action,
   quantity,
+  serialNumbers = [],
   user,
 }) {
   const branch = getUserAssignedBranch(user);
@@ -199,42 +226,144 @@ export async function submitBinRequest({
   if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
     throw new Error("Quantity must be a positive whole number.");
   }
+  if (qtyNum > MAX_BIN_QUANTITY) {
+    throw new Error(`Maximum ${MAX_BIN_QUANTITY} units allowed per request.`);
+  }
 
-  // Check current stock on submission for remove actions
-  if (meta.deltaSign < 0) {
-    const currentStock = await getBinStockItem(branch, brand.key, modelCode);
-    const available =
-      meta.binType === "display" ? currentStock.displayQty : currentStock.defectiveQty;
-    if (available < qtyNum) {
-      throw new Error(
-        `Insufficient ${meta.binType} stock at ${branch}. Available: ${available}, Requested: ${qtyNum}.`
-      );
+  const normalizedSerials = normalizeSerialNumbers(serialNumbers);
+
+  if (meta.deltaSign > 0) {
+    if (normalizedSerials.length !== qtyNum) {
+      throw new Error(`Please enter exactly ${qtyNum} serial number(s), one per unit.`);
+    }
+    if (normalizedSerials.some((s) => !s)) {
+      throw new Error("Every unit must have a non-empty serial number.");
+    }
+    if (new Set(normalizedSerials).size !== normalizedSerials.length) {
+      throw new Error("Duplicate serial numbers are not allowed in the same request.");
+    }
+  } else {
+    if (normalizedSerials.some((s) => !s)) {
+      throw new Error("Selected serial numbers cannot be empty.");
+    }
+    if (new Set(normalizedSerials).size !== normalizedSerials.length) {
+      throw new Error("Duplicate serial numbers are not allowed.");
+    }
+    if (normalizedSerials.length > qtyNum) {
+      throw new Error("Selected serial numbers cannot exceed the requested quantity.");
     }
   }
 
   const reqId = await generateEntityId("binRequest");
   const reqRef = doc(db, "binRequests", reqId);
+  const stockId = getBinStockDocId(branch, brand.key, modelCode);
+  const stockRef = doc(db, "binStock", stockId);
+  const requesterUid = user.uid || user.id;
 
-  await setDoc(reqRef, {
-    id: reqId,
-    branch,
-    brandKey: brand.key,
-    brandName: brand.name || brand.key,
-    modelCode,
-    modelKey,
-    modelName,
-    action,
-    binType: meta.binType,
-    quantity: qtyNum,
-    status: "Pending",
-    requestedBy: user.uid || user.id,
-    requestedByName: user.name || "Staff",
-    requestedAt: serverTimestamp(),
-    reviewedBy: null,
-    reviewedByName: null,
-    reviewedAt: null,
-    rejectionReason: null,
-    transactionId: null,
+  await runTransaction(db, async (tx) => {
+    if (meta.deltaSign < 0) {
+      const stockSnap = await tx.get(stockRef);
+      const stockData = stockSnap.exists() ? stockSnap.data() : {};
+      const available =
+        meta.binType === "display"
+          ? Number(stockData.displayQty) || 0
+          : Number(stockData.defectiveQty) || 0;
+
+      if (available < qtyNum) {
+        throw new Error(
+          `Insufficient ${meta.binType} stock at ${branch}. Available: ${available}, Requested: ${qtyNum}.`
+        );
+      }
+
+      const binSerials =
+        meta.binType === "display"
+          ? Array.isArray(stockData.displaySerials)
+            ? stockData.displaySerials
+            : []
+          : Array.isArray(stockData.defectiveSerials)
+            ? stockData.defectiveSerials
+            : [];
+      const legacyAvailable = Math.max(0, available - binSerials.length);
+
+      for (const s of normalizedSerials) {
+        if (!binSerials.includes(s)) {
+          throw new Error(`Serial "${s}" is not currently in ${meta.binType} bin.`);
+        }
+      }
+
+      const unserializedNeeded = qtyNum - normalizedSerials.length;
+      if (unserializedNeeded > legacyAvailable) {
+        throw new Error(
+          `Please select ${qtyNum - legacyAvailable} serial number(s) from ${meta.binType} bin.`
+        );
+      }
+    } else {
+      const serialRefs = normalizedSerials.map((s) =>
+        doc(db, "binSerials", encodeSerialDocId(s))
+      );
+      const serialSnaps = await Promise.all(serialRefs.map((ref) => tx.get(ref)));
+
+      serialSnaps.forEach((snap, idx) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (
+            data.status === "pending_add" ||
+            data.status === "in_display" ||
+            data.status === "in_defective"
+          ) {
+            const loc =
+              data.status === "pending_add"
+                ? "a pending request"
+                : data.status === "in_display"
+                  ? "Display Bin"
+                  : "Defective Bin";
+            throw new Error(
+              `Serial "${normalizedSerials[idx]}" is already in ${loc}${data.branch ? ` (${data.branch})` : ""}.`
+            );
+          }
+        }
+      });
+
+      serialRefs.forEach((ref, idx) => {
+        tx.set(ref, {
+          serial: normalizedSerials[idx],
+          status: "pending_add",
+          branch,
+          brandKey: brand.key,
+          brandName: brand.name || brand.key,
+          modelCode,
+          modelName,
+          binType: meta.binType,
+          requestId: reqId,
+          transactionId: null,
+          requestedBy: requesterUid,
+          updatedAt: serverTimestamp(),
+        });
+      });
+    }
+
+    tx.set(reqRef, {
+      id: reqId,
+      branch,
+      brandKey: brand.key,
+      brandName: brand.name || brand.key,
+      modelCode,
+      modelKey,
+      modelName,
+      action,
+      binType: meta.binType,
+      quantity: qtyNum,
+      serialNumbers: normalizedSerials,
+      status: "Pending",
+      requestedBy: requesterUid,
+      requestedByName: user.name || "Staff",
+      requestedAt: serverTimestamp(),
+      reviewedBy: null,
+      reviewedByName: null,
+      reviewedAt: null,
+      rejectionReason: null,
+      transactionId: null,
+    });
   });
 
   return reqId;
@@ -290,7 +419,20 @@ export async function processBinRequest({
     const existingStock = stockSnap.exists() ? stockSnap.data() : {};
     const currentDisplay = Number(existingStock.displayQty) || 0;
     const currentDefective = Number(existingStock.defectiveQty) || 0;
+    const currentDisplaySerials = Array.isArray(existingStock.displaySerials)
+      ? existingStock.displaySerials
+      : [];
+    const currentDefectiveSerials = Array.isArray(existingStock.defectiveSerials)
+      ? existingStock.defectiveSerials
+      : [];
     const stockBefore = meta.binType === "display" ? currentDisplay : currentDefective;
+    const currentBinSerials =
+      meta.binType === "display" ? currentDisplaySerials : currentDefectiveSerials;
+
+    const reqSerials = normalizeSerialNumbers(req.serialNumbers);
+    const serialRefs = reqSerials.map((s) => doc(db, "binSerials", encodeSerialDocId(s)));
+    const serialSnaps =
+      serialRefs.length > 0 ? await Promise.all(serialRefs.map((ref) => tx.get(ref))) : [];
 
     const txRef = doc(db, "binTransactions", txId);
 
@@ -304,8 +446,77 @@ export async function processBinRequest({
         );
       }
 
+      let nextBinSerials;
+
+      if (meta.deltaSign > 0) {
+        serialSnaps.forEach((snap, idx) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            const isSamePending =
+              data.status === "pending_add" && data.requestId === (req.id || requestId);
+            if (
+              !isSamePending &&
+              (data.status === "pending_add" ||
+                data.status === "in_display" ||
+                data.status === "in_defective")
+            ) {
+              throw new Error(
+                `Serial "${reqSerials[idx]}" is already in use (${data.status}). Request remains Pending.`
+              );
+            }
+          }
+        });
+        nextBinSerials = Array.from(new Set([...currentBinSerials, ...reqSerials]));
+      } else {
+        for (const s of reqSerials) {
+          if (!currentBinSerials.includes(s)) {
+            throw new Error(
+              `Serial "${s}" is no longer in ${meta.binType} bin. Request remains Pending.`
+            );
+          }
+        }
+        const legacyAvailable = Math.max(0, stockBefore - currentBinSerials.length);
+        const unserializedNeeded = Number(req.quantity) - reqSerials.length;
+        if (unserializedNeeded > legacyAvailable) {
+          throw new Error(
+            `Only ${legacyAvailable} unserialized unit(s) available in ${meta.binType} bin. Request remains Pending.`
+          );
+        }
+        const removeSet = new Set(reqSerials);
+        nextBinSerials = currentBinSerials.filter((s) => !removeSet.has(s));
+      }
+
       const nextDisplay = meta.binType === "display" ? stockAfter : currentDisplay;
       const nextDefective = meta.binType === "defective" ? stockAfter : currentDefective;
+      const nextDisplaySerials =
+        meta.binType === "display" ? nextBinSerials : currentDisplaySerials;
+      const nextDefectiveSerials =
+        meta.binType === "defective" ? nextBinSerials : currentDefectiveSerials;
+
+      serialRefs.forEach((ref, idx) => {
+        tx.set(
+          ref,
+          {
+            serial: reqSerials[idx],
+            status:
+              meta.deltaSign > 0
+                ? meta.binType === "display"
+                  ? "in_display"
+                  : "in_defective"
+                : "removed",
+            branch: req.branch,
+            brandKey: req.brandKey,
+            brandName: req.brandName,
+            modelCode: req.modelCode,
+            modelName: req.modelName,
+            binType: meta.binType,
+            requestId: req.id || requestId,
+            transactionId: txId,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      });
 
       tx.set(
         stockRef,
@@ -319,6 +530,8 @@ export async function processBinRequest({
           modelName: req.modelName,
           displayQty: nextDisplay,
           defectiveQty: nextDefective,
+          displaySerials: nextDisplaySerials,
+          defectiveSerials: nextDefectiveSerials,
           lastRequestId: req.id || requestId,
           lastTransactionId: txId,
           lastUpdatedBy: adminUid,
@@ -348,6 +561,7 @@ export async function processBinRequest({
         action: req.action,
         binType: meta.binType,
         quantity: Number(req.quantity),
+        serialNumbers: reqSerials,
         stockBefore,
         stockAfter,
         status: "Approved",
@@ -362,6 +576,17 @@ export async function processBinRequest({
 
       return { status: "Approved", transactionId: txId, stockBefore, stockAfter };
     } else {
+      if (meta.deltaSign > 0) {
+        serialSnaps.forEach((snap, idx) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data.status === "pending_add" && data.requestId === (req.id || requestId)) {
+              tx.delete(serialRefs[idx]);
+            }
+          }
+        });
+      }
+
       tx.update(reqRef, {
         status: "Rejected",
         reviewedBy: adminUid,
@@ -383,6 +608,7 @@ export async function processBinRequest({
         action: req.action,
         binType: meta.binType,
         quantity: Number(req.quantity),
+        serialNumbers: reqSerials,
         stockBefore,
         stockAfter: stockBefore,
         status: "Rejected",

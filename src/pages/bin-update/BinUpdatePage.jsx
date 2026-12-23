@@ -31,6 +31,8 @@ import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
 import {
   BIN_ACTIONS,
   BIN_ACTION_META,
+  MAX_BIN_QUANTITY,
+  normalizeSerialNumbers,
   getBinBrands,
   getUserAssignedBranch,
   searchModelsForBinAction,
@@ -103,6 +105,9 @@ const BinUpdatePage = () => {
   const [selectedModel, setSelectedModel] = useState(null);
   const [selectedModelStock, setSelectedModelStock] = useState(null);
   const [quantity, setQuantity] = useState("1");
+  const [serialInputs, setSerialInputs] = useState([""]);
+  const [selectedRemoveSerials, setSelectedRemoveSerials] = useState([]);
+  const [historySearchQuery, setHistorySearchQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // Data Lists
@@ -322,6 +327,7 @@ const BinUpdatePage = () => {
     setSelectedBrandKey(e.target.value);
     setSelectedModel(null);
     setSelectedModelStock(null);
+    setSelectedRemoveSerials([]);
     setModelSearch("");
     setModelSuggestions([]);
   };
@@ -330,15 +336,52 @@ const BinUpdatePage = () => {
     setSelectedAction(actionKey);
     setSelectedModel(null);
     setSelectedModelStock(null);
+    setSelectedRemoveSerials([]);
     setModelSearch("");
     setModelSuggestions([]);
   };
 
   const handleSelectModel = (item) => {
     setSelectedModel(item);
+    setSelectedRemoveSerials([]);
     setModelSearch(item.description || item.itemCode);
     setShowSuggestions(false);
   };
+
+  const handleQuantityChange = (rawVal) => {
+    setQuantity(rawVal);
+    const n = Number(rawVal);
+    if (Number.isInteger(n) && n >= 1 && n <= MAX_BIN_QUANTITY) {
+      setSerialInputs((prev) => {
+        if (prev.length === n) return prev;
+        if (prev.length < n) return [...prev, ...Array(n - prev.length).fill("")];
+        return prev.slice(0, n);
+      });
+      setSelectedRemoveSerials((prev) => (prev.length > n ? prev.slice(0, n) : prev));
+    }
+  };
+
+  const isRemoveAction =
+    selectedAction === BIN_ACTIONS.DISPLAY_REMOVE ||
+    selectedAction === BIN_ACTIONS.DEFECTIVE_REMOVE;
+
+  const removeBinMeta = useMemo(() => {
+    if (!isRemoveAction || !selectedModelStock) {
+      return { availableQty: 0, binSerials: [], legacyAvailable: 0 };
+    }
+    const isDisp = selectedAction === BIN_ACTIONS.DISPLAY_REMOVE;
+    const availableQty = isDisp
+      ? Number(selectedModelStock.displayQty) || 0
+      : Number(selectedModelStock.defectiveQty) || 0;
+    const binSerials = isDisp
+      ? selectedModelStock.displaySerials || []
+      : selectedModelStock.defectiveSerials || [];
+    return {
+      availableQty,
+      binSerials,
+      legacyAvailable: Math.max(0, availableQty - binSerials.length),
+    };
+  }, [isRemoveAction, selectedAction, selectedModelStock]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -361,6 +404,36 @@ const BinUpdatePage = () => {
       toast?.error?.("Quantity must be a positive whole number.");
       return;
     }
+    if (qtyNum > MAX_BIN_QUANTITY) {
+      toast?.error?.(`Maximum ${MAX_BIN_QUANTITY} units allowed per request.`);
+      return;
+    }
+
+    let serialNumbers;
+    if (!isRemoveAction) {
+      serialNumbers = normalizeSerialNumbers(serialInputs.slice(0, qtyNum));
+      if (serialNumbers.length !== qtyNum || serialNumbers.some((s) => !s)) {
+        toast?.error?.(`Please enter all ${qtyNum} serial number(s), one per unit.`);
+        return;
+      }
+      if (new Set(serialNumbers).size !== serialNumbers.length) {
+        toast?.error?.("Duplicate serial numbers are not allowed.");
+        return;
+      }
+    } else {
+      serialNumbers = normalizeSerialNumbers(selectedRemoveSerials);
+      if (serialNumbers.length > qtyNum) {
+        toast?.error?.("Selected serial numbers cannot exceed the quantity.");
+        return;
+      }
+      const unserializedNeeded = qtyNum - serialNumbers.length;
+      if (unserializedNeeded > removeBinMeta.legacyAvailable) {
+        toast?.error?.(
+          `Please select ${qtyNum - removeBinMeta.legacyAvailable} serial number(s) from the bin.`
+        );
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
@@ -369,11 +442,14 @@ const BinUpdatePage = () => {
         model: selectedModel,
         action: selectedAction,
         quantity: qtyNum,
+        serialNumbers,
         user,
       });
       toast?.success?.(`Request ${reqId} submitted for approval.`);
       setSelectedModel(null);
       setSelectedModelStock(null);
+      setSelectedRemoveSerials([]);
+      setSerialInputs([""]);
       setModelSearch("");
       setQuantity("1");
       setMobileTab("history");
@@ -441,7 +517,7 @@ const BinUpdatePage = () => {
       if (adminBranchFilter && r.branch !== adminBranchFilter) return false;
       if (adminBrandFilter && r.brandKey !== adminBrandFilter) return false;
       if (q) {
-        const hay = `${r.id || ""} ${r.brandName || ""} ${r.modelName || ""} ${r.modelCode || ""} ${r.requestedByName || ""} ${r.branch || ""}`.toUpperCase();
+        const hay = `${r.id || ""} ${r.brandName || ""} ${r.modelName || ""} ${r.modelCode || ""} ${r.requestedByName || ""} ${r.branch || ""} ${(r.serialNumbers || []).join(" ")}`.toUpperCase();
         if (!hay.includes(q)) return false;
       }
       if (adminFromDate || adminToDate) {
@@ -474,7 +550,7 @@ const BinUpdatePage = () => {
       if (stockBranchFilter && s.branch !== stockBranchFilter) return false;
       if (stockBrandFilter && s.brandKey !== stockBrandFilter) return false;
       if (q) {
-        const hay = `${s.modelCode || ""} ${s.modelKey || ""} ${s.modelName || ""}`.toUpperCase();
+        const hay = `${s.modelCode || ""} ${s.modelKey || ""} ${s.modelName || ""} ${(s.displaySerials || []).join(" ")} ${(s.defectiveSerials || []).join(" ")}`.toUpperCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -498,14 +574,115 @@ const BinUpdatePage = () => {
     };
   }, [filteredStockRows]);
 
+  const filteredMyRequests = useMemo(() => {
+    const q = historySearchQuery.trim().toUpperCase();
+    if (!q) return myRequests;
+    return myRequests.filter((r) => {
+      const hay = `${r.id || ""} ${r.brandName || ""} ${r.modelName || ""} ${r.modelCode || ""} ${(r.serialNumbers || []).join(" ")}`.toUpperCase();
+      return hay.includes(q);
+    });
+  }, [myRequests, historySearchQuery]);
+
   const pendingCount = useMemo(
     () => allRequests.filter((r) => r.status === "Pending").length,
     [allRequests]
   );
 
-  const isRemoveAction =
-    selectedAction === BIN_ACTIONS.DISPLAY_REMOVE ||
-    selectedAction === BIN_ACTIONS.DEFECTIVE_REMOVE;
+  const renderSerialSection = () => {
+    const qtyNum = Math.min(MAX_BIN_QUANTITY, Math.max(0, Number(quantity) || 0));
+    if (!isRemoveAction) {
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="block text-[13px] font-semibold text-[#171a21]">
+              Serial Numbers <span className="text-[#c62828]">*</span>
+            </label>
+            <span className="text-[11px] text-[#555d6b]">
+              1 per unit (max {MAX_BIN_QUANTITY})
+            </span>
+          </div>
+          {qtyNum > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {Array.from({ length: qtyNum }).map((_, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  required
+                  disabled={!hasBranch || !canCreate}
+                  value={serialInputs[idx] || ""}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setSerialInputs((prev) => {
+                      const next = [...prev];
+                      next[idx] = val;
+                      return next;
+                    });
+                  }}
+                  placeholder={`Serial #${idx + 1}`}
+                  className="w-full h-11 px-3 rounded-xl border border-[#d5d9e0] bg-white text-sm font-mono uppercase text-[#171a21] focus:outline-none focus:border-[#c62828]"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (!selectedModel) return null;
+    const reqCount = Math.max(0, qtyNum - removeBinMeta.legacyAvailable);
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-[13px] font-semibold text-[#171a21]">
+            Select Serials from Bin
+          </label>
+          <span className="text-[11px] text-[#555d6b]">
+            Selected {selectedRemoveSerials.length}/{qtyNum}
+          </span>
+        </div>
+
+        {removeBinMeta.binSerials.length > 0 ? (
+          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-[#f6f7f9] border border-[#e5e7eb] max-h-44 overflow-y-auto">
+            {removeBinMeta.binSerials.map((sn) => {
+              const checked = selectedRemoveSerials.includes(sn);
+              const disabled = !checked && selectedRemoveSerials.length >= qtyNum;
+              return (
+                <button
+                  key={sn}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() =>
+                    setSelectedRemoveSerials((prev) =>
+                      checked ? prev.filter((x) => x !== sn) : [...prev, sn]
+                    )
+                  }
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-colors cursor-pointer disabled:opacity-40 ${
+                    checked
+                      ? "bg-[#c62828] border-[#c62828] text-white"
+                      : "bg-white border-[#d5d9e0] text-[#171a21]"
+                  }`}
+                >
+                  {sn}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-xs text-[#555d6b] p-3 rounded-xl bg-[#f6f7f9] border border-[#e5e7eb]">
+            {removeBinMeta.legacyAvailable > 0
+              ? `Legacy stock (${removeBinMeta.legacyAvailable} unit(s) without serial numbers) can be removed directly.`
+              : "No units available in this bin."}
+          </div>
+        )}
+
+        {removeBinMeta.legacyAvailable > 0 && removeBinMeta.binSerials.length > 0 && (
+          <p className="text-[11px] text-[#555d6b]">
+            At least {reqCount} serial(s) required; up to {removeBinMeta.legacyAvailable} legacy unserialized unit(s) can also be removed.
+          </p>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -739,14 +916,17 @@ const BinUpdatePage = () => {
                 inputMode="numeric"
                 pattern="[0-9]*"
                 min="1"
+                max={MAX_BIN_QUANTITY}
                 step="1"
                 required
                 disabled={!hasBranch || !canCreate}
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                onChange={(e) => handleQuantityChange(e.target.value)}
                 className="w-full h-[50px] px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
               />
             </div>
+
+            {renderSerialSection()}
 
             {/* Sticky Bottom Submit Bar above Bottom Tabs */}
             <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5">
@@ -817,6 +997,18 @@ const BinUpdatePage = () => {
                         <div className="text-xs text-[#555d6b] mt-0.5">
                           {meta?.label || req.action} · Qty {req.quantity} · {req.requestedByName}, {req.branch}
                         </div>
+                        {Array.isArray(req.serialNumbers) && req.serialNumbers.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {req.serialNumbers.map((sn) => (
+                              <span
+                                key={sn}
+                                className="px-2 py-0.5 rounded bg-[#f6f7f9] border border-[#e5e7eb] text-[10px] font-mono text-[#171a21]"
+                              >
+                                {sn}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {req.status === "Rejected" && req.rejectionReason && (
                           <div className="text-xs text-[#991b1b] font-medium mt-1">
                             Reason: {req.rejectionReason}
@@ -967,13 +1159,27 @@ const BinUpdatePage = () => {
                     key={row.id}
                     className="bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-sm font-bold text-[#171a21] truncate">
                         {row.brandName} · {row.modelName}
                       </div>
                       <div className="text-xs text-[#555d6b] truncate mt-0.5">
                         {row.branch} · {formatTimestamp(row.updatedAt)}
                       </div>
+                      {((row.displaySerials?.length > 0) || (row.defectiveSerials?.length > 0)) && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {(row.displaySerials || []).map((sn) => (
+                            <span key={`d-${sn}`} className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-mono">
+                              D:{sn}
+                            </span>
+                          ))}
+                          {(row.defectiveSerials || []).map((sn) => (
+                            <span key={`f-${sn}`} className="px-1.5 py-0.5 rounded bg-rose-50 text-[#c62828] text-[10px] font-mono">
+                              F:{sn}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="text-xs font-bold text-[#171a21] whitespace-nowrap shrink-0 tabular-nums">
                       Display {row.displayQty} · Def {row.defectiveQty}
@@ -1024,31 +1230,55 @@ const BinUpdatePage = () => {
                 No bin update requests yet.
               </div>
             ) : (
-              myRequests.map((req) => {
-                const meta = BIN_ACTION_META[req.action];
-                return (
-                  <div
-                    key={req.id}
-                    className="bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3"
-                  >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="text-sm font-bold text-[#171a21] leading-snug">
-                        {req.brandName} · {req.modelName}
+              <>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#8c95a3] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={historySearchQuery}
+                    onChange={(e) => setHistorySearchQuery(e.target.value)}
+                    placeholder="Search history or serial number..."
+                    className="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-[#e5e7eb] text-sm text-[#171a21] outline-none focus:border-[#c62828]"
+                  />
+                </div>
+                {filteredMyRequests.map((req) => {
+                  const meta = BIN_ACTION_META[req.action];
+                  return (
+                    <div
+                      key={req.id}
+                      className="bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="text-sm font-bold text-[#171a21] leading-snug">
+                          {req.brandName} · {req.modelName}
+                        </div>
+                        <MobileStatusPill status={req.status} />
                       </div>
-                      <MobileStatusPill status={req.status} />
+                      <div className="text-xs text-[#555d6b] mt-1">
+                        {meta?.label || req.action} · Qty {req.quantity}
+                      </div>
+                      {Array.isArray(req.serialNumbers) && req.serialNumbers.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {req.serialNumbers.map((sn) => (
+                            <span
+                              key={sn}
+                              className="px-2 py-0.5 rounded bg-[#f6f7f9] border border-[#e5e7eb] text-[10px] font-mono text-[#171a21]"
+                            >
+                              {sn}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="text-xs text-[#555d6b] mt-0.5">
+                        {req.id} · {formatTimestamp(req.requestedAt)}
+                        {req.status === "Rejected" && req.rejectionReason
+                          ? ` · Reason: ${req.rejectionReason}`
+                          : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#555d6b] mt-1">
-                      {meta?.label || req.action} · Qty {req.quantity}
-                    </div>
-                    <div className="text-xs text-[#555d6b] mt-0.5">
-                      {req.id} · {formatTimestamp(req.requestedAt)}
-                      {req.status === "Rejected" && req.rejectionReason
-                        ? ` · Reason: ${req.rejectionReason}`
-                        : ""}
-                    </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </>
             )}
           </div>
         )}
@@ -1327,13 +1557,16 @@ const BinUpdatePage = () => {
                 label="4. Quantity"
                 type="number"
                 min="1"
+                max={MAX_BIN_QUANTITY}
                 step="1"
                 required
                 disabled={!hasBranch || !canCreate}
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder="Enter positive whole number"
+                onChange={(e) => handleQuantityChange(e.target.value)}
+                placeholder={`Enter positive whole number (max ${MAX_BIN_QUANTITY})`}
               />
+
+              {renderSerialSection()}
 
               <Button
                 type="submit"
@@ -1405,6 +1638,18 @@ const BinUpdatePage = () => {
                             <div className="text-[11px] text-[#6B7280]">
                               {req.brandName} · Code: {req.modelCode}
                             </div>
+                            {Array.isArray(req.serialNumbers) && req.serialNumbers.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {req.serialNumbers.map((sn) => (
+                                  <span
+                                    key={sn}
+                                    className="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-mono text-[#202124]"
+                                  >
+                                    {sn}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 pr-3 whitespace-nowrap">
                             <span
@@ -1555,6 +1800,18 @@ const BinUpdatePage = () => {
                           <div className="text-[11px] text-[#6B7280]">
                             {req.brandName} · Code: {req.modelCode}
                           </div>
+                          {Array.isArray(req.serialNumbers) && req.serialNumbers.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {req.serialNumbers.map((sn) => (
+                                <span
+                                  key={sn}
+                                  className="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-mono text-[#202124]"
+                                >
+                                  {sn}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 pr-3 whitespace-nowrap">
                           <span
@@ -1744,10 +2001,20 @@ const BinUpdatePage = () => {
                           </div>
                         </td>
                         <td className="py-3 pr-3 text-right font-bold text-blue-700 tabular-nums">
-                          {row.displayQty}
+                          <div>{row.displayQty}</div>
+                          {Array.isArray(row.displaySerials) && row.displaySerials.length > 0 && (
+                            <div className="text-[10px] font-mono font-normal text-gray-500 mt-0.5 max-w-[160px] ml-auto truncate" title={row.displaySerials.join(", ")}>
+                              {row.displaySerials.join(", ")}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 pr-3 text-right font-bold text-[#E53935] tabular-nums">
-                          {row.defectiveQty}
+                          <div>{row.defectiveQty}</div>
+                          {Array.isArray(row.defectiveSerials) && row.defectiveSerials.length > 0 && (
+                            <div className="text-[10px] font-mono font-normal text-gray-500 mt-0.5 max-w-[160px] ml-auto truncate" title={row.defectiveSerials.join(", ")}>
+                              {row.defectiveSerials.join(", ")}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 text-[11px] text-[#6B7280] whitespace-nowrap">
                           {formatTimestamp(row.updatedAt)}

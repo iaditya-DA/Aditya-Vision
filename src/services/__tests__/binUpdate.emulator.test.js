@@ -409,4 +409,137 @@ describe("Display / Defective Bin Update — Firestore Rules & Transactions", ()
     // 7. Super Admin cannot delete binRequests or binTransactions
     await assertFails(deleteDoc(doc(superDb, "binRequests", "BIN-2026-0014")));
   });
+
+  it("6. Serial Numbers: atomic pending lock, approval into binStock, reject release, duplicate block, and legacy unserialized removal", async () => {
+    const staffDb = testEnv.authenticatedContext("staff_benipatti").firestore();
+    const adminDb = testEnv.authenticatedContext("admin_approver").firestore();
+
+    // 1. Staff cannot create a standalone binSerials doc without a matching binRequest in the same tx
+    await assertFails(
+      setDoc(doc(staffDb, "binSerials", "SN-ROGUE-1"), {
+        serial: "SN-ROGUE-1",
+        status: "pending_add",
+        branch: "Benipatti Branch",
+        requestId: "BIN-NONEXISTENT",
+        requestedBy: "staff_benipatti",
+      })
+    );
+
+    // 2. Staff submits Add Display Bin request with 2 serials in one transaction
+    await assertSucceeds(
+      runTransaction(staffDb, async (tx) => {
+        tx.set(doc(staffDb, "binSerials", "SN-1001"), {
+          serial: "SN-1001",
+          status: "pending_add",
+          branch: "Benipatti Branch",
+          brandKey: "apple",
+          modelCode: "MFYM4HN/A",
+          binType: "display",
+          requestId: "BIN-2026-0100",
+          requestedBy: "staff_benipatti",
+        });
+        tx.set(doc(staffDb, "binSerials", "SN-1002"), {
+          serial: "SN-1002",
+          status: "pending_add",
+          branch: "Benipatti Branch",
+          brandKey: "apple",
+          modelCode: "MFYM4HN/A",
+          binType: "display",
+          requestId: "BIN-2026-0100",
+          requestedBy: "staff_benipatti",
+        });
+        tx.set(doc(staffDb, "binRequests", "BIN-2026-0100"), {
+          id: "BIN-2026-0100",
+          branch: "Benipatti Branch",
+          brandKey: "apple",
+          brandName: "APPLE",
+          modelCode: "MFYM4HN/A",
+          modelKey: "MFYM4HNA",
+          modelName: "APPLE IPHONE 17 PRO MAX SILVER 256GB (MFYM4HN/A)",
+          action: "display_add",
+          binType: "display",
+          quantity: 2,
+          serialNumbers: ["SN-1001", "SN-1002"],
+          status: "Pending",
+          requestedBy: "staff_benipatti",
+          requestedByName: "Ravi Staff",
+          requestedAt: serverTimestamp(),
+          reviewedBy: null,
+          reviewedByName: null,
+          reviewedAt: null,
+          rejectionReason: null,
+          transactionId: null,
+        });
+      })
+    );
+
+    // 3. Another request cannot overwrite a pending_add serial
+    await assertFails(
+      runTransaction(staffDb, async (tx) => {
+        tx.set(doc(staffDb, "binSerials", "SN-1001"), {
+          serial: "SN-1001",
+          status: "pending_add",
+          branch: "Benipatti Branch",
+          requestId: "BIN-2026-0101",
+          requestedBy: "staff_benipatti",
+        });
+        tx.set(doc(staffDb, "binRequests", "BIN-2026-0101"), {
+          id: "BIN-2026-0101",
+          branch: "Benipatti Branch",
+          brandKey: "apple",
+          brandName: "APPLE",
+          modelCode: "MFYM4HN/A",
+          modelName: "APPLE IPHONE 17 PRO MAX",
+          action: "display_add",
+          binType: "display",
+          quantity: 1,
+          serialNumbers: ["SN-1001"],
+          status: "Pending",
+          requestedBy: "staff_benipatti",
+          requestedByName: "Ravi Staff",
+          requestedAt: serverTimestamp(),
+          reviewedBy: null,
+          reviewedByName: null,
+          reviewedAt: null,
+          rejectionReason: null,
+          transactionId: null,
+        });
+      })
+    );
+
+    // 4. Rejecting BIN-2026-0100 releases pending_add serials in the same tx
+    await assertSucceeds(
+      runTransaction(adminDb, async (tx) => {
+        tx.delete(doc(adminDb, "binSerials", "SN-1001"));
+        tx.delete(doc(adminDb, "binSerials", "SN-1002"));
+        tx.update(doc(adminDb, "binRequests", "BIN-2026-0100"), {
+          status: "Rejected",
+          reviewedBy: "admin_approver",
+          reviewedByName: "Approver Manager",
+          reviewedAt: serverTimestamp(),
+          rejectionReason: "Wrong serial",
+          transactionId: "BTX-2026-0100",
+        });
+        tx.set(doc(adminDb, "binTransactions", "BTX-2026-0100"), {
+          id: "BTX-2026-0100",
+          requestId: "BIN-2026-0100",
+          status: "Rejected",
+          adminUid: "admin_approver",
+        });
+      })
+    );
+    const releasedSnap = await getDoc(doc(adminDb, "binSerials", "SN-1001"));
+    expect(releasedSnap.exists()).toBe(false);
+
+    // 5. Legacy unserialized stock (without serialNumbers) still approves cleanly
+    await assertSucceeds(
+      createSampleRequest(staffDb, {
+        id: "BIN-2026-0102",
+        action: "display_add",
+        binType: "display",
+        quantity: 2,
+      })
+    );
+    await assertSucceeds(runApproveTx(adminDb, "admin_approver", "BIN-2026-0102", "BTX-2026-0102"));
+  });
 });
