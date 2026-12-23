@@ -35,7 +35,7 @@ import {
 import { isValidIndianMobile, normalizePhone } from "../../services/authService";
 
 const STORE_LOCATIONS = [
-  "Benipatti Branch",
+  "Store - Benipatti",
 ];
 
 const UserFormPage = () => {
@@ -55,7 +55,7 @@ const UserFormPage = () => {
     name: "",
     mobile: "",
     email: "",
-    store: "Benipatti Branch",
+    store: "Store - Benipatti",
     password: "",
     confirmPassword: "",
     role: "Staff",
@@ -83,7 +83,7 @@ const UserFormPage = () => {
             name: userData.name || "",
             mobile: userData.mobile || normalizePhone(userData.phone) || "",
             email: userData.email || "",
-            store: userData.store || userData.assignedStore || "Benipatti Branch",
+            store: userData.store || userData.assignedStore || "Store - Benipatti",
             password: "",
             confirmPassword: "",
             role: userData.role || "Staff",

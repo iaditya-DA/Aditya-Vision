@@ -19,7 +19,9 @@ import {
   ShieldCheck,
   Check,
   Database,
+  ChevronRight,
 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
@@ -90,6 +92,7 @@ const SettingsPage = () => {
   const fileInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState("business");
+  const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -312,36 +315,121 @@ const SettingsPage = () => {
     );
   }
 
+  const activeSectionMeta = SETTINGS_SECTIONS.find((s) => s.id === activeTab) || SETTINGS_SECTIONS[0];
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Page Header */}
-      <PageHeader
-        title="Settings & System Policies"
-        description="Manage business profile, store operations, regional formats, notifications and security preferences."
-        action={
-          <div className="flex items-center gap-3">
-            {isCurrentSectionDirty && (
-              <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 flex items-center gap-1.5 animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                Unsaved changes
-              </span>
-            )}
-            <Button
-              variant="primary"
-              icon={saving ? Loader2 : Save}
-              disabled={saving}
-              onClick={handleSaveActiveSection}
-            >
-              {saving ? "Saving Changes..." : "Save Changes"}
-            </Button>
+      {/* Mobile Header */}
+      <div className="md:hidden">
+        {!mobileSectionOpen ? (
+          <MobileInnerHeader
+            title="Settings"
+            subtitle="Store & system configuration"
+          />
+        ) : (
+          <MobileInnerHeader
+            title={activeSectionMeta.label}
+            subtitle={isCurrentSectionDirty ? "Unsaved changes" : "Tap Save to apply"}
+            onBack={() => setMobileSectionOpen(false)}
+            right={
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveActiveSection}
+                className="h-9 px-3 rounded-xl bg-white text-[#c62828] text-xs font-bold shadow-xs disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
+            }
+          />
+        )}
+      </div>
+
+      {/* Mobile Section List (38-Settings.png) */}
+      {!mobileSectionOpen && (
+        <div className="md:hidden px-4 space-y-3">
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#f1f3f5] overflow-hidden">
+            {SETTINGS_SECTIONS.map((section) => {
+              const Icon = section.icon;
+              const hasDirty = Boolean(dirtySections[section.id]);
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(section.id);
+                    setMobileSectionOpen(true);
+                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-gray-50"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#fdeaea] text-[#c62828] flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[15px] text-[#171a21] flex items-center gap-1.5">
+                        <span className="truncate">{section.label}</span>
+                        {hasDirty && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />}
+                      </div>
+                      <p className="text-xs text-[#555d6b] truncate">{section.description}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#8c95a3] shrink-0" />
+                </button>
+              );
+            })}
           </div>
-        }
-      />
+
+          {isSuperAdmin && (
+            <Link
+              to="/settings/data-management"
+              className="w-full bg-white rounded-2xl border border-[#e5e7eb] px-4 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-red-50 text-[#c62828] flex items-center justify-center shrink-0">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-[15px] text-[#171a21]">Data Management</div>
+                  <p className="text-xs text-[#555d6b] truncate">Inspect counts & purge old records</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#8c95a3] shrink-0" />
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* Desktop Page Header */}
+      <div className="hidden md:block">
+        <PageHeader
+          title="Settings & System Policies"
+          description="Manage business profile, store operations, regional formats, notifications and security preferences."
+          action={
+            <div className="flex items-center gap-3">
+              {isCurrentSectionDirty && (
+                <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 flex items-center gap-1.5 animate-pulse">
+                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  Unsaved changes
+                </span>
+              )}
+              <Button
+                variant="primary"
+                icon={saving ? Loader2 : Save}
+                disabled={saving}
+                onClick={handleSaveActiveSection}
+              >
+                {saving ? "Saving Changes..." : "Save Changes"}
+              </Button>
+            </div>
+          }
+        />
+      </div>
 
       {/* Main Settings Layout: Left Navigation + Right Content Pane */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Navigation Sidebar */}
-        <div className="lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-[#E5E7EB] shadow-2xs p-3 space-y-1.5 sticky top-20">
+        <div className="hidden md:block lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-[#E5E7EB] shadow-2xs p-3 space-y-1.5 sticky top-20">
           <div className="px-3 py-2 text-[11px] font-bold text-[#6B7280] uppercase tracking-wider">
             Configuration Modules
           </div>
@@ -356,18 +444,16 @@ const SettingsPage = () => {
                 key={section.id}
                 type="button"
                 onClick={() => setActiveTab(section.id)}
-                className={`w-full text-left px-3.5 py-3 rounded-xl transition-all flex items-start gap-3 cursor-pointer ${
-                  isActive
-                    ? "bg-[#FFF1F0] text-[#E53935] border border-[#FECACA] font-bold shadow-2xs"
-                    : "text-[#374151] hover:bg-gray-50 border border-transparent font-medium"
-                }`}
+                className={`w-full text-left px-3.5 py-3 rounded-xl transition-all flex items-start gap-3 cursor-pointer ${isActive
+                  ? "bg-[#FFF1F0] text-[#E53935] border border-[#FECACA] font-bold shadow-2xs"
+                  : "text-[#374151] hover:bg-gray-50 border border-transparent font-medium"
+                  }`}
               >
                 <div
-                  className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-                    isActive
-                      ? "bg-[#E53935] text-white"
-                      : "bg-gray-100 text-[#6B7280]"
-                  }`}
+                  className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${isActive
+                    ? "bg-[#E53935] text-white"
+                    : "bg-gray-100 text-[#6B7280]"
+                    }`}
                 >
                   <Icon className="w-4 h-4" />
                 </div>
@@ -379,9 +465,8 @@ const SettingsPage = () => {
                     )}
                   </div>
                   <p
-                    className={`text-[11px] line-clamp-1 mt-0.5 leading-tight ${
-                      isActive ? "text-[#E53935]/80" : "text-[#6B7280]"
-                    }`}
+                    className={`text-[11px] line-clamp-1 mt-0.5 leading-tight ${isActive ? "text-[#E53935]/80" : "text-[#6B7280]"
+                      }`}
                   >
                     {section.description}
                   </p>
@@ -499,8 +584,8 @@ const SettingsPage = () => {
                       {uploadingLogo
                         ? "Uploading Logo..."
                         : business.logoUrl
-                        ? "Replace Logo"
-                        : "Upload Logo"}
+                          ? "Replace Logo"
+                          : "Upload Logo"}
                     </Button>
 
                     {business.logoUrl && (
@@ -575,9 +660,9 @@ const SettingsPage = () => {
 
                 <Input
                   label="Assigned Retail Branch"
-                  value={business.branch || "Benipatti Branch"}
+                  value={business.branch || "Store - Benipatti"}
                   onChange={(e) => handleBusinessChange("branch", e.target.value)}
-                  placeholder="Benipatti Branch"
+                  placeholder="Store - Benipatti"
                 />
 
                 <div className="md:col-span-2">
@@ -586,7 +671,7 @@ const SettingsPage = () => {
                     required
                     value={business.address || ""}
                     onChange={(e) => handleBusinessChange("address", e.target.value)}
-                    placeholder="e.g. Benipatti Branch, Main Road, Near Block Chowk"
+                    placeholder="e.g. Store - Benipatti, Main Road, Near Block Chowk"
                   />
                 </div>
 
@@ -668,11 +753,10 @@ const SettingsPage = () => {
                         key={day}
                         type="button"
                         onClick={() => handleOperatingDayToggle(day)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-[#FFF1F0] text-[#E53935] border-[#FCA5A5]"
-                            : "bg-gray-50 text-[#6B7280] border-[#E5E7EB] hover:bg-gray-100"
-                        }`}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${isSelected
+                          ? "bg-[#FFF1F0] text-[#E53935] border-[#FCA5A5]"
+                          : "bg-gray-50 text-[#6B7280] border-[#E5E7EB] hover:bg-gray-100"
+                          }`}
                       >
                         {day}
                       </button>
@@ -1289,7 +1373,7 @@ const SettingsPage = () => {
 
                   <div className="p-3 bg-gray-50 rounded-xl border border-[#E5E7EB]">
                     <span className="text-[#6B7280] block text-[10px]">Active Hub Location</span>
-                    <span className="font-bold text-[#E53935]">Benipatti Branch (Bihar)</span>
+                    <span className="font-bold text-[#E53935]">Store - Benipatti (Bihar)</span>
                   </div>
                 </div>
               </div>

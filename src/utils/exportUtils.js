@@ -4,12 +4,12 @@ import autoTable from "jspdf-autotable";
 
 let inMemoryBusinessProfile = {
   name: "Aditya Vision Retail Enterprise Ltd.",
-  branch: "Benipatti",
+  branch: "Store - Benipatti",
   accountantName: "Abhishek Kumar Jha",
   contactNumber: "0612-2541908",
   supportMobile: "9835012345",
   email: "contact@adityavision.com",
-  address: "Aditya Vision Mega Store, Boring Road Crossing, Patna, Bihar - 800001",
+  address: "Store - Benipatti, Main Road, Near Block Chowk, Bihar - 847223",
   gstin: "10AABCA1234F1Z5",
   branchCount: "1",
 };
