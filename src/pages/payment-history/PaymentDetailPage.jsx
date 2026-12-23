@@ -10,6 +10,8 @@ import { useToast } from "../../hooks/useToast";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../config/firebase";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
 
 const PaymentDetailPage = () => {
   const { id } = useParams();
@@ -113,6 +115,63 @@ const PaymentDetailPage = () => {
   ];
 
   return (
+    <>
+      <div className="md:hidden pb-8 space-y-3">
+        <MobileInnerHeader
+          title={payment.id}
+          subtitle="Transaction receipt"
+        />
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+            <div className="text-xs text-[#555d6b]">Amount paid</div>
+            <div className="text-2xl font-extrabold text-[#15803d] font-heading mt-0.5 tabular-nums">
+              {formatCurrency(payment.amount)}
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5">
+            <div className="text-xs text-[#555d6b]">Mode</div>
+            <div className="text-xl font-extrabold text-[#171a21] font-heading mt-1">
+              {payment.paymentMode}
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Status</span>
+            <MobileStatusPill status={payment.status} />
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Driver</span>
+            <span className="font-semibold text-[#171a21]">{payment.driverName}</span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Type</span>
+            <span className="font-semibold text-[#171a21]">{payment.type || payment.paymentType}</span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Date</span>
+            <span className="font-semibold text-[#171a21]">{formatDate(payment.paymentDate)}</span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">UTR / Reference</span>
+            <span className="font-semibold text-[#171a21] font-mono">
+              {payment.utrNumber || payment.chequeNumber || payment.receivedBy || "—"}
+            </span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Request ref</span>
+            <span className="font-semibold text-[#171a21]">{payment.relatedRequestId || "—"}</span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Recorded by</span>
+            <span className="font-semibold text-[#171a21]">
+              {payment.recordedByName || payment.recordedBy || "Staff"}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden md:block">
     <FormPage
       title={`Payment: ${payment.id}`}
       backTo="/payment-history"
@@ -201,6 +260,8 @@ const PaymentDetailPage = () => {
         </div>
       )}
     </FormPage>
+      </div>
+    </>
   );
 };
 

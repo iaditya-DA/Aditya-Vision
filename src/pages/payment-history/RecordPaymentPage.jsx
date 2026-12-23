@@ -10,6 +10,8 @@ import { useToast } from "../../hooks/useToast";
 import { getActiveDrivers } from "../../services/driverService";
 import { getDeliveriesPaged } from "../../services/deliveryService";
 import { Loader2 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 
 const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Cheque", "Other"];
 const PAYMENT_TYPES = [
@@ -22,6 +24,7 @@ const RecordPaymentPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { paymentRequests, addPayment } = usePayments();
+  const { isOnline } = usePwaStatus();
 
   const [activeDrivers, setActiveDrivers] = useState([]);
   const [deliveries, setDeliveries] = useState([]);
@@ -178,6 +181,120 @@ const RecordPaymentPage = () => {
   }
 
   return (
+    <>
+      <div className="md:hidden pb-24">
+        <MobileInnerHeader
+          title="Record Payment"
+          subtitle="Log a driver payout"
+          onBack={() => navigate("/payment-history")}
+        />
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <Select
+            label="Driver"
+            value={form.driverId}
+            placeholder=""
+            onChange={(e) => update("driverId", e.target.value)}
+            options={driverOptions}
+            error={errors.driverId}
+            required
+          />
+          <Select
+            label="Related Request"
+            value={form.relatedRequestId}
+            placeholder=""
+            onChange={(e) => update("relatedRequestId", e.target.value)}
+            options={approvedRequests}
+          />
+          <Input
+            label="Amount (₹)"
+            type="number"
+            inputMode="numeric"
+            value={form.amount}
+            onChange={(e) => update("amount", e.target.value)}
+            error={errors.amount}
+            required
+          />
+          <Input
+            label="Payment Date"
+            type="date"
+            value={form.paymentDate}
+            onChange={(e) => update("paymentDate", e.target.value)}
+            required
+          />
+          <div>
+            <label className="block text-xs font-semibold text-[#202124] mb-1.5">
+              Payment Mode
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {["Cash", "UPI", "Bank Transfer", "Other"].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => update("paymentMode", m)}
+                  className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
+                    form.paymentMode === m
+                      ? "bg-[#171a21] border-[#171a21] text-white"
+                      : "bg-white border-[#e5e7eb] text-[#171a21]"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Select
+            label="Payment Type"
+            value={form.type}
+            placeholder=""
+            onChange={(e) => update("type", e.target.value)}
+            options={PAYMENT_TYPES}
+          />
+          {(form.paymentMode === "UPI" || form.paymentMode === "Bank Transfer") && (
+            <Input
+              label="UTR / Reference"
+              value={form.utrNumber}
+              onChange={(e) => update("utrNumber", e.target.value)}
+              error={errors.utrNumber}
+              required
+            />
+          )}
+          {form.paymentMode === "Cash" && (
+            <Input
+              label="Received By"
+              value={form.receivedBy}
+              onChange={(e) => update("receivedBy", e.target.value)}
+              error={errors.receivedBy}
+              required
+            />
+          )}
+          <Textarea
+            label="Notes"
+            value={form.notes}
+            onChange={(e) => update("notes", e.target.value)}
+            rows={2}
+          />
+          <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate("/payment-history")}
+              disabled={submitting}
+              className="h-[52px] rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-[15px] font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !isOnline}
+              className="h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>Record Payment</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="hidden md:block">
     <FormPage
       title="Record Driver Disbursement"
       backTo="/payment-history"
@@ -308,6 +425,8 @@ const RecordPaymentPage = () => {
         </div>
       </form>
     </FormPage>
+      </div>
+    </>
   );
 };
 

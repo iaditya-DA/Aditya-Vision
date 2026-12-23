@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Wallet,
   AlertTriangle,
+  SlidersHorizontal,
 } from "lucide-react";
 import PageHeader from "../../components/layout/PageHeader";
 import Button from "../../components/common/Button";
@@ -15,6 +16,10 @@ import Select from "../../components/common/Select";
 import DataTable from "../../components/common/DataTable";
 import Pagination from "../../components/common/Pagination";
 import StatusBadge from "../../components/common/StatusBadge";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
+import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
+import Input from "../../components/common/Input";
 import { useAuth } from "../../hooks/useAuth";
 import { usePayments } from "../../hooks/usePayments";
 import { formatCurrency, formatDate } from "../../utils/formatters";
@@ -36,6 +41,7 @@ const PaymentHistory = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const loadDrivers = useCallback(async () => {
     try {
@@ -243,6 +249,182 @@ const PaymentHistory = () => {
 
   return (
     <div>
+      {/* =================================================================== */}
+      {/* MOBILE VIEW (< 768px) matching 28-PayHistory.png                    */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-20 space-y-3">
+        <MobileInnerHeader
+          showBack={false}
+          title="Payment History"
+          subtitle="Disbursements and driver ledger"
+        />
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("transactions")}
+            className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
+              activeTab === "transactions"
+                ? "bg-[#171a21] border-[#171a21] text-white"
+                : "bg-white border-[#e5e7eb] text-[#171a21]"
+            }`}
+          >
+            Transactions
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("ledger")}
+            className={`h-11 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${
+              activeTab === "ledger"
+                ? "bg-[#171a21] border-[#171a21] text-white"
+                : "bg-white border-[#e5e7eb] text-[#171a21]"
+            }`}
+          >
+            Driver Ledger
+          </button>
+        </div>
+
+        {activeTab === "transactions" ? (
+          <>
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="ID, driver, UTR"
+                className="flex-1 h-12 px-3.5 rounded-[14px] border border-[#d5d9e0] bg-white text-base text-[#171a21] focus:outline-none focus:border-[#c62828]"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(true)}
+                aria-label="Filter payment history"
+                className="w-12 h-12 rounded-[14px] border border-[#d5d9e0] bg-white flex items-center justify-center text-[#171a21] shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+              </button>
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5e7eb] p-6 text-center text-sm text-[#555d6b]">
+                No payments recorded yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filtered.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => navigate(`/payment-history/${p.id}`)}
+                    className="w-full text-left bg-white rounded-2xl border border-[#e5e7eb] px-3.5 py-3 active:bg-gray-50 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-[#171a21] truncate">
+                        {p.driverName}
+                      </span>
+                      <MobileStatusPill status={p.status || "Completed"} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <span className="text-xs text-[#555d6b] truncate">
+                        {p.paymentMode} · {p.paymentType || p.type}
+                      </span>
+                      <span className="text-sm font-bold text-[#171a21] tabular-nums shrink-0">
+                        {formatCurrency(p.amount)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#555d6b] mt-0.5">
+                      {p.id} · {formatDate(p.paymentDate)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="space-y-2.5">
+            {ledgerData.map((row) => (
+              <div
+                key={row.driverId}
+                className="bg-white rounded-2xl border border-[#e5e7eb] p-3.5 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#171a21]">{row.driverName}</span>
+                  <span className="text-xs text-[#555d6b]">{row.vehicleType}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-[#555d6b]">Earnings: </span>
+                    <strong className="text-[#171a21]">{formatCurrency(row.totalEarnings)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#555d6b]">Paid: </span>
+                    <strong className="text-[#15803d]">{formatCurrency(row.totalPaid)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#555d6b]">Outstanding: </span>
+                    <strong className="text-[#b91c1c]">{formatCurrency(row.outstandingBalance)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#555d6b]">Advance: </span>
+                    <strong className="text-blue-700">{formatCurrency(row.advance)}</strong>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {(isSuperAdmin || hasPermission("paymentHistory")) && (
+          <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 px-4 py-2.5 bg-[#f6f7f9]/95 backdrop-blur-xs">
+            <button
+              type="button"
+              onClick={() => navigate("/payment-history/new")}
+              className="w-full h-[52px] rounded-2xl bg-[#171a21] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Record Payment</span>
+            </button>
+          </div>
+        )}
+
+        <MobileFilterSheet
+          isOpen={mobileFilterOpen}
+          onClose={() => setMobileFilterOpen(false)}
+          title="Filter Payments"
+          subtitle="Filter by mode or date"
+          onReset={resetFilters}
+        >
+          <Select
+            label="Payment Mode"
+            value={modeFilter}
+            placeholder=""
+            onChange={(e) => setModeFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Modes" },
+              ...PAYMENT_MODES.map((m) => ({ value: m, label: m })),
+            ]}
+          />
+          <Input
+            label="From Date"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+          />
+          <Input
+            label="To Date"
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+          />
+        </MobileFilterSheet>
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block">
       <PageHeader
         title="Payment History"
         description="Record of actual payouts made to drivers across all payment modes."
@@ -404,6 +586,7 @@ const PaymentHistory = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

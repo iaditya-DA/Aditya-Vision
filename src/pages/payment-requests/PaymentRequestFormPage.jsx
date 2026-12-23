@@ -10,11 +10,14 @@ import { useToast } from "../../hooks/useToast";
 import { getActiveDrivers } from "../../services/driverService";
 import { getDeliveriesPaged } from "../../services/deliveryService";
 import { Loader2 } from "lucide-react";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 
 const PaymentRequestFormPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { addPaymentRequest } = usePayments();
+  const { isOnline } = usePwaStatus();
 
   const [activeDrivers, setActiveDrivers] = useState([]);
   const [deliveries, setDeliveries] = useState([]);
@@ -127,6 +130,70 @@ const PaymentRequestFormPage = () => {
   }
 
   return (
+    <>
+      <div className="md:hidden pb-24">
+        <MobileInnerHeader
+          title="New Payment Request"
+          subtitle="Driver payout requisition"
+          onBack={() => navigate("/payment-requests")}
+        />
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <Select
+            label="Driver"
+            value={form.driverId}
+            placeholder=""
+            onChange={(e) => update("driverId", e.target.value)}
+            options={driverOptions}
+            error={errors.driverId}
+            required
+          />
+          <Select
+            label="Delivery"
+            value={form.deliveryId}
+            placeholder=""
+            onChange={(e) => update("deliveryId", e.target.value)}
+            options={deliveryOptions}
+            error={errors.deliveryId}
+            required
+          />
+          <Input
+            label="Requested Amount (₹)"
+            type="number"
+            inputMode="numeric"
+            value={form.requestedAmount}
+            onChange={(e) => update("requestedAmount", e.target.value)}
+            error={errors.requestedAmount}
+            required
+          />
+          <Textarea
+            label="Notes"
+            value={form.notes}
+            onChange={(e) => update("notes", e.target.value)}
+            placeholder="Optional"
+            rows={3}
+          />
+          <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate("/payment-requests")}
+              disabled={submitting}
+              className="h-[52px] rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-[15px] font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !isOnline}
+              className="h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>Submit</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="hidden md:block">
     <FormPage
       title="Submit Driver Payment Request"
       backTo="/payment-requests"
@@ -197,6 +264,8 @@ const PaymentRequestFormPage = () => {
         </div>
       </form>
     </FormPage>
+      </div>
+    </>
   );
 };
 
