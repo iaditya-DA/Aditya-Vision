@@ -333,8 +333,8 @@ const VanSearchPage = () => {
         aria-selected={isSelected}
         onClick={() => setSelectedCompanyFilter(key)}
         className={`shrink-0 h-9 px-3.5 rounded-xl border text-[13px] transition-colors cursor-pointer inline-flex items-center ${isSelected
-            ? "bg-[#E53935] border-[#E53935] text-white font-semibold"
-            : "bg-white border-gray-200 text-gray-700 font-medium hover:bg-gray-50"
+          ? "bg-[#E53935] border-[#E53935] text-white font-semibold"
+          : "bg-white border-gray-200 text-gray-700 font-medium hover:bg-gray-50"
           }`}
       >
         {label}
@@ -731,11 +731,10 @@ const VanSearchPage = () => {
               setSelectedCompanyFilter("all");
               setMobileBrandFilterOpen(false);
             }}
-            className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${
-              selectedCompanyFilter === "all"
-                ? "border-[#c62828] bg-[#fdeaea] text-[#c62828]"
-                : "border-[#e5e7eb] bg-white text-[#171a21]"
-            }`}
+            className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${selectedCompanyFilter === "all"
+              ? "border-[#c62828] bg-[#fdeaea] text-[#c62828]"
+              : "border-[#e5e7eb] bg-white text-[#171a21]"
+              }`}
           >
             <span>All Brands</span>
             <span>{totalCatalogRows.toLocaleString("en-IN")}</span>
@@ -748,11 +747,10 @@ const VanSearchPage = () => {
                 setSelectedCompanyFilter(c.key);
                 setMobileBrandFilterOpen(false);
               }}
-              className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${
-                selectedCompanyFilter === c.key
-                  ? "border-[#c62828] bg-[#fdeaea] text-[#c62828]"
-                  : "border-[#e5e7eb] bg-white text-[#171a21]"
-              }`}
+              className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${selectedCompanyFilter === c.key
+                ? "border-[#c62828] bg-[#fdeaea] text-[#c62828]"
+                : "border-[#e5e7eb] bg-white text-[#171a21]"
+                }`}
             >
               <span>{formatCompanyName(c.name)}</span>
               <span>{(c.rowCount || 0).toLocaleString("en-IN")}</span>

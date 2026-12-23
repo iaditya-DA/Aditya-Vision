@@ -304,6 +304,17 @@ const Reports = () => {
   }, []);
 
   const [activeTab, setActiveTab] = useState("standard"); // 'standard' | 'builder'
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onChange = (e) => setIsDesktop(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   // Access check for source tables in Custom Builder
   const canAccessDeliveries = isSuperAdmin || hasPermission("deliveries");
@@ -1540,13 +1551,13 @@ const Reports = () => {
           )}
 
           {/* Chart Visualization */}
-          {standardReportResult.chartData.length > 0 && (
+          {isDesktop && standardReportResult.chartData.length > 0 && (
             <div className="bg-white p-5 rounded-xl border border-[#E5E7EB] shadow-2xs">
               <h4 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider mb-4">
                 Analytical Breakdown
               </h4>
               <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={256} minWidth={0}>
                   <BarChart
                     data={standardReportResult.chartData}
                     margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
