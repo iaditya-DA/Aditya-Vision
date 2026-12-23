@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { InstallAppButton } from "../pwa/PwaStatusBanners";
 import { subscribeUserNotifications, markNotificationAsRead, markAllNotificationsAsRead } from "../../services/notificationService";
 
 const Navbar = () => {
@@ -206,7 +207,7 @@ const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-white/95 backdrop-blur-xs border-b border-[#E5E7EB]/80 shadow-2xs">
+    <header className="hidden md:block sticky top-0 z-30 w-full bg-white/95 backdrop-blur-xs border-b border-[#E5E7EB]/80 shadow-2xs">
       <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
         {/* ========================================================= */}
         {/* 1. LEFT COLUMN: Official Logo */}
@@ -633,6 +634,9 @@ const Navbar = () => {
 
                 {/* Profile Links */}
                 <div className="py-1">
+                  <div className="px-3 py-1.5">
+                    <InstallAppButton variant="pill" className="w-full justify-center" />
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
