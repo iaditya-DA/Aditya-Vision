@@ -139,6 +139,7 @@ const BinUpdatePage = () => {
   const [stockModelFilter, setStockModelFilter] = useState("");
 
   const searchBoxRef = useRef(null);
+  const mobileSearchBoxRef = useRef(null);
   const debounceRef = useRef(null);
 
   const selectedBrand = useMemo(
@@ -255,15 +256,21 @@ const BinUpdatePage = () => {
     return undefined;
   }, [activeTab, mobileTab, canApprove, canViewStock]);
 
-  // Close suggestions dropdown on outside click
+  // Close suggestions dropdown on outside click / touch
   useEffect(() => {
     const handleOutside = (e) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+      const inDesktop = searchBoxRef.current?.contains(e.target);
+      const inMobile = mobileSearchBoxRef.current?.contains(e.target);
+      if (!inDesktop && !inMobile) {
         setShowSuggestions(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
   }, []);
 
   // Debounced model search scoped to selected brand (+ branch binStock for remove actions)
@@ -828,7 +835,7 @@ const BinUpdatePage = () => {
             </div>
 
             {/* Search Model */}
-            <div className="space-y-1.5 relative">
+            <div ref={mobileSearchBoxRef} className="space-y-1.5 relative">
               <label className="block text-[13px] font-semibold text-[#171a21]">
                 Search Model
               </label>
