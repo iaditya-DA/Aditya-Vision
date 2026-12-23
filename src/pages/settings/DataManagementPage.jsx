@@ -96,7 +96,16 @@ const DataManagementPage = () => {
     setStatsLoading(true);
     try {
       const data = await getDataManagementStats();
-      setStats(data);
+      setStats({
+        deliveriesCount: data.deliveries ?? data.deliveriesCount ?? 0,
+        driversCount: data.drivers ?? data.driversCount ?? 0,
+        customersCount: data.customersCount ?? data.deliveries ?? 0,
+        usersCount: data.users ?? data.usersCount ?? 0,
+        paymentRequestsCount: data.paymentRequests ?? data.paymentRequestsCount ?? 0,
+        paymentsCount: data.paymentHistory ?? data.paymentsCount ?? 0,
+        savedReportsCount: data.savedReports ?? data.savedReportsCount ?? 0,
+        auditLogsCount: data.auditLogs ?? data.auditLogsCount ?? 0,
+      });
     } catch (err) {
       console.warn("Failed to load data stats:", err);
     } finally {
@@ -119,10 +128,10 @@ const DataManagementPage = () => {
         const res = await getPaymentRequestsPaged({ pageSize: 100 });
         setPaymentRequests(res.requests || []);
       } else if (activeTab === "savedReports") {
-        const res = await getSavedReports();
+        const res = await getSavedReports(currentUser?.uid || currentUser?.id);
         setSavedReports(res || []);
       } else if (activeTab === "auditLogs") {
-        const res = await getAuditLogs({ pageSize: 100 });
+        const res = await getAuditLogs({ limitCount: 100 });
         setAuditLogs(res || []);
       }
     } catch (err) {
@@ -131,7 +140,7 @@ const DataManagementPage = () => {
     } finally {
       setTabLoading(false);
     }
-  }, [activeTab, toast]);
+  }, [activeTab, toast, currentUser]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
