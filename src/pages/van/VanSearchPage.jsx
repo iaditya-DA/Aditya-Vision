@@ -1,9 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { Search, Copy, Check, X, Clock, SearchX, ExternalLink, SlidersHorizontal } from "lucide-react";
+import { Search, Copy, Check, X, Clock, SearchX, ExternalLink, ChevronRight } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
-import MobileFilterSheet from "../../components/mobile/MobileFilterSheet";
 import {
   getVanCompanies,
   searchVanItems,
@@ -93,7 +92,6 @@ const VanSearchPage = () => {
   const [copiedAnnounce, setCopiedAnnounce] = useState("");
   const [recentSearches, setRecentSearches] = useState(getStoredRecentSearches);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [mobileBrandFilterOpen, setMobileBrandFilterOpen] = useState(false);
 
   const searchInputRef = useRef(null);
   const debounceTimerRef = useRef(null);
@@ -463,11 +461,23 @@ const VanSearchPage = () => {
         className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 bg-gradient-to-b from-transparent via-[#FFF5F4] to-[#FFF8F8]"
       />
 
-      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-16 space-y-5">
+      <div className="w-full max-w-[1400px] mx-auto md:px-6 lg:px-8 md:pt-1 pb-16 space-y-5">
         <MobileInnerHeader
           showBack={false}
-          title="VAN Item Code Lookup"
+          title="Item Code Lookup"
           subtitle={`${totalCatalogRows.toLocaleString("en-IN")} items${formattedUpdatedDate ? ` · updated ${formattedUpdatedDate}` : ""}`}
+          rightAction={
+            canManage ? (
+              <Link
+                to="/van/admin"
+                className="h-9 px-2.5 rounded-xl bg-white text-[#c62828] text-xs font-bold inline-flex items-center gap-1 shadow-xs whitespace-nowrap"
+                aria-label="Manage Catalogs"
+              >
+                Manage
+                <ExternalLink className="w-3 h-3" />
+              </Link>
+            ) : null
+          }
         />
         <div aria-live="polite" aria-atomic="true" className="sr-only">
           {copiedAnnounce}
@@ -508,67 +518,64 @@ const VanSearchPage = () => {
           aria-label="Search controls"
           className={`${CARD} sticky top-3 z-20 p-3.5 sm:p-5 space-y-3 sm:space-y-4`}
         >
-          <div className="flex items-center gap-2">
-            <div className="relative flex items-center flex-1 min-w-0">
-              <label htmlFor="van-search-input" className="sr-only">
-                Search a model number or item code
-              </label>
-              <Search
-                className="w-[18px] h-[18px] text-gray-400 absolute left-3.5 sm:left-4 pointer-events-none"
-                strokeWidth={2}
-              />
-              <input
-                ref={searchInputRef}
-                id="van-search-input"
-                type="text"
-                value={query}
-                onChange={(e) => handleQueryChange(e.target.value)}
-                placeholder="Search model or item code"
-                autoFocus
-                autoComplete="off"
-                spellCheck={false}
-                className="w-full h-12 pl-10 sm:pl-11 pr-10 sm:pr-12 bg-white border border-gray-200 rounded-xl text-[16px] sm:text-[15px] text-gray-900 caret-[#E53935] placeholder:text-gray-400 outline-none hover:border-gray-300 focus:border-[#E53935] focus:ring-4 focus:ring-rose-100"
-              />
+          <div className="relative flex items-center w-full">
+            <label htmlFor="van-search-input" className="sr-only">
+              Search model or code
+            </label>
+            <Search
+              className="w-[18px] h-[18px] text-gray-400 absolute left-3.5 sm:left-4 pointer-events-none"
+              strokeWidth={2}
+            />
+            <input
+              ref={searchInputRef}
+              id="van-search-input"
+              type="text"
+              value={query}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              placeholder="Search model or code"
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full h-12 pl-10 sm:pl-11 pr-10 sm:pr-12 bg-white border border-gray-200 rounded-xl text-[16px] sm:text-[15px] text-gray-900 caret-[#E53935] placeholder:text-gray-400 outline-none hover:border-gray-300 focus:border-[#E53935] focus:ring-4 focus:ring-rose-100"
+            />
 
-              {query ? (
-                <button
-                  type="button"
-                  onClick={handleClearQuery}
-                  className="absolute right-2 w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
-                  aria-label="Clear search input"
-                >
-                  <X className="w-4 h-4" strokeWidth={2} />
-                </button>
-              ) : (
-                <span className="hidden sm:inline-flex items-center absolute right-3.5 pointer-events-none select-none">
-                  <kbd className="px-1.5 py-0.5 text-[11px] font-mono text-gray-500 bg-gray-100 border border-gray-200 rounded-md">
-                    /
-                  </kbd>
-                </span>
-              )}
-            </div>
-
-            {hasCompanies && (
+            {query ? (
               <button
                 type="button"
-                onClick={() => setMobileBrandFilterOpen(true)}
-                aria-label="Filter brands"
-                className="md:hidden w-12 h-12 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-[#171a21] shrink-0 cursor-pointer"
+                onClick={handleClearQuery}
+                className="absolute right-2 w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
+                aria-label="Clear search input"
               >
-                <SlidersHorizontal className="w-5 h-5" />
+                <X className="w-4 h-4" strokeWidth={2} />
               </button>
+            ) : (
+              <span className="hidden sm:inline-flex items-center absolute right-3.5 pointer-events-none select-none">
+                <kbd className="px-1.5 py-0.5 text-[11px] font-mono text-gray-500 bg-gray-100 border border-gray-200 rounded-md">
+                  /
+                </kbd>
+              </span>
             )}
           </div>
 
           {hasCompanies && (
-            <div
-              role="tablist"
-              aria-label="Filter by company catalog"
-              className="flex items-center gap-2 overflow-x-auto sm:flex-wrap select-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {renderFilterPill("all", "All", totalCatalogRows)}
-              {companies.map((c) =>
-                renderFilterPill(c.key, formatCompanyName(c.name), c.rowCount || 0)
+            <div className="relative">
+              <div
+                role="tablist"
+                aria-label="Filter by company catalog"
+                className="flex items-center gap-2 overflow-x-auto pr-8 sm:pr-0 sm:flex-wrap select-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {renderFilterPill("all", "All", totalCatalogRows)}
+                {companies.map((c) =>
+                  renderFilterPill(c.key, formatCompanyName(c.name), c.rowCount || 0)
+                )}
+              </div>
+              {companies.length > 2 && (
+                <div
+                  aria-hidden="true"
+                  className="sm:hidden pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white via-white/90 to-transparent flex items-center justify-end pr-0.5"
+                >
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </div>
               )}
             </div>
           )}
@@ -705,9 +712,9 @@ const VanSearchPage = () => {
                       type="button"
                       onClick={() => handleSelectRecent(term)}
                       title={term}
-                      className="max-w-full min-h-9 py-1.5 px-3.5 rounded-xl border border-gray-200 bg-white text-[13px] font-medium text-gray-700 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer truncate text-left"
+                      className="max-w-full min-h-9 py-1.5 px-3.5 rounded-xl border border-gray-200 bg-white text-[13px] font-medium text-gray-700 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer text-left whitespace-normal"
                     >
-                      {term}
+                      <span className="line-clamp-2">{term}</span>
                     </button>
                   ))}
                 </div>
@@ -716,48 +723,6 @@ const VanSearchPage = () => {
           </section>
         )}
       </div>
-
-      <MobileFilterSheet
-        isOpen={mobileBrandFilterOpen}
-        onClose={() => setMobileBrandFilterOpen(false)}
-        title="Filter Brand"
-        subtitle="Choose a company catalog"
-        onReset={() => setSelectedCompanyFilter("all")}
-      >
-        <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCompanyFilter("all");
-              setMobileBrandFilterOpen(false);
-            }}
-            className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${selectedCompanyFilter === "all"
-              ? "border-[#c62828] bg-[#fdeaea] text-[#c62828]"
-              : "border-[#e5e7eb] bg-white text-[#171a21]"
-              }`}
-          >
-            <span>All Brands</span>
-            <span>{totalCatalogRows.toLocaleString("en-IN")}</span>
-          </button>
-          {companies.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              onClick={() => {
-                setSelectedCompanyFilter(c.key);
-                setMobileBrandFilterOpen(false);
-              }}
-              className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${selectedCompanyFilter === c.key
-                ? "border-[#c62828] bg-[#fdeaea] text-[#c62828]"
-                : "border-[#e5e7eb] bg-white text-[#171a21]"
-                }`}
-            >
-              <span>{formatCompanyName(c.name)}</span>
-              <span>{(c.rowCount || 0).toLocaleString("en-IN")}</span>
-            </button>
-          ))}
-        </div>
-      </MobileFilterSheet>
     </div>
   );
 };
