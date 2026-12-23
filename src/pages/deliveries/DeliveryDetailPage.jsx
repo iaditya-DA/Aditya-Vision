@@ -20,6 +20,9 @@ import FormPage from "../../components/layout/FormPage";
 import Button from "../../components/common/Button";
 import StatusBadge from "../../components/common/StatusBadge";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import MobileStatusPill from "../../components/mobile/MobileStatusPill";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import { usePaymentStatus } from "../../hooks/usePaymentStatus";
@@ -34,7 +37,10 @@ const DeliveryDetailPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { user: currentUser, isSuperAdmin, hasPermission } = useAuth();
+  const { isOnline } = usePwaStatus();
   const canDelete = isSuperAdmin || hasPermission("deliveries.delete");
+  const canReqPay = isSuperAdmin || hasPermission("paymentRequests");
+  const canRecPay = isSuperAdmin || hasPermission("paymentHistory");
   const { getPaymentStatus } = usePaymentStatus();
 
   const [delivery, setDelivery] = useState(null);
@@ -121,6 +127,145 @@ const DeliveryDetailPage = () => {
     (Number(delivery.additionalCharges) || 0);
 
   return (
+    <>
+      {/* =================================================================== */}
+      {/* MOBILE VIEW (< 768px) matching 16-DeliveryDetail.png                */}
+      {/* =================================================================== */}
+      <div className="md:hidden pb-24 space-y-3">
+        <MobileInnerHeader
+          title={delivery.id}
+          subtitle={`Invoice ${delivery.invoiceNumber || "—"}`}
+          onBack={() => navigate("/deliveries")}
+        />
+
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Status</span>
+            <MobileStatusPill status={delivery.status} />
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Payment</span>
+            <MobileStatusPill status={paymentStatus} />
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Date</span>
+            <span className="font-semibold text-[#171a21]">
+              {formatDate(delivery.deliveryDate)}
+            </span>
+          </div>
+        </div>
+
+        <h3 className="text-sm font-extrabold text-[#171a21] font-heading pt-1">
+          Customer
+        </h3>
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Name</span>
+            <span className="font-semibold text-[#171a21] truncate max-w-[60%] text-right">
+              {delivery.customerName}
+            </span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Mobile</span>
+            <a href={`tel:${delivery.customerMobile}`} className="font-semibold text-[#171a21]">
+              {delivery.customerMobile}
+            </a>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">City / PIN</span>
+            <span className="font-semibold text-[#171a21]">
+              {delivery.city} · {delivery.pinCode}
+            </span>
+          </div>
+        </div>
+
+        <h3 className="text-sm font-extrabold text-[#171a21] font-heading pt-1">
+          Product &amp; charges
+        </h3>
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] divide-y divide-[#e5e7eb]">
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Product</span>
+            <span className="font-semibold text-[#171a21] truncate max-w-[60%] text-right">
+              {delivery.productName} × {delivery.quantity || 1}
+            </span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Driver</span>
+            <span className="font-semibold text-[#171a21]">
+              {delivery.driverName || "Unassigned"}
+            </span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Distance</span>
+            <span className="font-semibold text-[#171a21]">
+              {delivery.distanceKm} km
+            </span>
+          </div>
+          <div className="px-4 py-3 flex items-center justify-between text-sm">
+            <span className="text-[#555d6b]">Delivery charges</span>
+            <span className="font-bold text-[#171a21]">
+              {formatCurrency(totalCharges)}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          {canReqPay && (
+            <button
+              type="button"
+              onClick={() => navigate(`/payment-requests/new?deliveryId=${delivery.id}`)}
+              className="h-12 rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-sm font-bold cursor-pointer"
+            >
+              Request Payment
+            </button>
+          )}
+          {canRecPay && (
+            <button
+              type="button"
+              onClick={() => navigate(`/payment-history/new?deliveryId=${delivery.id}`)}
+              className="h-12 rounded-2xl bg-[#171a21] text-white text-sm font-bold cursor-pointer"
+            >
+              Record Payment
+            </button>
+          )}
+          {isSuperAdmin && canDelete && (
+            <button
+              type="button"
+              disabled={!isOnline}
+              onClick={() => setDeleteDialogOpen(true)}
+              className="h-12 rounded-2xl bg-white border border-[#f5c2c7] text-[#c62828] text-sm font-bold disabled:opacity-50 cursor-pointer"
+            >
+              Delete
+            </button>
+          )}
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate(`/deliveries/${delivery.id}/edit`)}
+              className="h-12 rounded-2xl bg-white border border-[#d5d9e0] text-[#171a21] text-sm font-bold cursor-pointer"
+            >
+              Edit Delivery
+            </button>
+          )}
+        </div>
+
+        {isSuperAdmin && (
+          <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-white border-t border-[#e5e7eb] px-4 py-2.5">
+            <button
+              type="button"
+              onClick={() => navigate(`/deliveries/${delivery.id}/status`)}
+              className="w-full h-[52px] rounded-2xl bg-[#c62828] text-white text-[15px] font-bold cursor-pointer"
+            >
+              Update Status
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* =================================================================== */}
+      {/* DESKTOP VIEW (>= 768px — UNCHANGED)                                 */}
+      {/* =================================================================== */}
+      <div className="hidden md:block">
     <FormPage
       title={`Delivery Order #${delivery.id}`}
       backTo="/deliveries"
@@ -520,6 +665,8 @@ const DeliveryDetailPage = () => {
         onCancel={() => setDeleteDialogOpen(false)}
       />
     </FormPage>
+      </div>
+    </>
   );
 };
 

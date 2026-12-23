@@ -11,6 +11,8 @@ import {
   Info,
 } from "lucide-react";
 import StatusBadge from "../../components/common/StatusBadge";
+import MobileInnerHeader from "../../components/mobile/MobileInnerHeader";
+import { usePwaStatus } from "../../hooks/usePwaStatus";
 import { formatCurrency } from "../../utils/formatters";
 import { validatePaymentFields } from "../../utils/paymentValidation";
 import { useAuth } from "../../hooks/useAuth";
@@ -203,6 +205,7 @@ const UpdateStatusPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { isSuperAdmin, user } = useAuth();
+  const { isOnline } = usePwaStatus();
   const { getDeliveryPaymentSummary, getPaymentStatus } = usePayments();
 
   const [delivery, setDelivery] = useState(null);
@@ -357,9 +360,15 @@ const UpdateStatusPage = () => {
     paymentMode === "Bank Transfer" ? "UTR / Reference No." : null;
 
   return (
-    <div className="max-w-[900px] mx-auto pb-28 space-y-5">
-      {/* ── Back + Title ──────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2">
+    <div className="max-w-[900px] mx-auto pb-36 md:pb-28 space-y-5">
+      <MobileInnerHeader
+        title="Update Status"
+        subtitle={`${delivery.id} · Super Admin`}
+        onBack={handleCancel}
+      />
+
+      {/* ── Back + Title (Desktop) ──────────────────────────────────────── */}
+      <div className="hidden md:flex items-center gap-2">
         <button type="button" onClick={handleCancel}
           className="flex items-center gap-1.5 text-sm text-[#6B7280] hover:text-[#E53935] transition-colors"
         >
@@ -579,18 +588,18 @@ const UpdateStatusPage = () => {
       )}
 
       {/* ── Sticky bottom bar ─────────────────────────────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 bg-white border-t border-[#E5E7EB] shadow-lg px-6 py-3 flex items-center justify-between gap-3">
-        <span className="text-xs text-[#6B7280] italic truncate">{footerLive || "\u00A0"}</span>
-        <div className="flex gap-2 shrink-0">
+      <div className="fixed bottom-[calc(66px+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 z-20 bg-white border-t border-[#E5E7EB] shadow-lg px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+        <span className="hidden sm:inline text-xs text-[#6B7280] italic truncate">{footerLive || "\u00A0"}</span>
+        <div className="flex gap-2.5 w-full sm:w-auto shrink-0">
           <button type="button" onClick={handleCancel}
-            className="px-5 py-2.5 rounded-xl border border-[#D1D5DB] text-sm font-semibold text-[#202124] hover:bg-gray-50 transition-colors"
+            className="flex-1 sm:flex-none h-12 md:h-auto px-5 py-2.5 rounded-2xl md:rounded-xl border border-[#D1D5DB] text-sm font-semibold text-[#202124] hover:bg-gray-50 transition-colors cursor-pointer"
           >
             Cancel
           </button>
-          <button type="button" onClick={handleSave}
-            className="px-6 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-sm font-semibold shadow-xs transition-colors"
+          <button type="button" onClick={handleSave} disabled={!isOnline}
+            className="flex-1 sm:flex-none h-12 md:h-auto px-6 py-2.5 rounded-2xl md:rounded-xl bg-[#c62828] md:bg-[#E53935] hover:bg-[#b71c1c] md:hover:bg-[#C62828] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
           >
-            Save
+            Update Status
           </button>
         </div>
       </div>
