@@ -364,6 +364,13 @@ const DeliveryFormPage = () => {
 
   return (
     <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="sr-only"
+      />
       {/* =================================================================== */}
       {/* MOBILE 3-STEP FORM (< 768px) matching 13-15 DeliveryForm screens    */}
       {/* =================================================================== */}
@@ -696,15 +703,6 @@ const DeliveryFormPage = () => {
         {/* Section 3: Product Photo Upload (Optional) */}
         <FormSection number="3" title="Product Photo (Optional)">
           <div className="space-y-3">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
             {!formData.image?.url && !uploading && (
               <div
                 onDragOver={handleDragOver}

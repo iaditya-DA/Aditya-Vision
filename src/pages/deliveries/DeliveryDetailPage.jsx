@@ -69,6 +69,33 @@ const DeliveryDetailPage = () => {
     });
   }, [loadDelivery]);
 
+  const openLightbox = () => {
+    if (lightboxOpen) return;
+    window.history.pushState(
+      { ...(window.history.state || {}), photoLightbox: true },
+      ""
+    );
+    setLightboxOpen(true);
+  };
+
+  const closeLightbox = () => {
+    if (!lightboxOpen) return;
+    if (window.history.state?.photoLightbox) {
+      window.history.back();
+      return;
+    }
+    setLightboxOpen(false);
+  };
+
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const onPopState = () => {
+      setLightboxOpen(false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [lightboxOpen]);
+
   const handleRecompute = async () => {
     setRecomputing(true);
     try {
@@ -207,6 +234,38 @@ const DeliveryDetailPage = () => {
               {formatCurrency(totalCharges)}
             </span>
           </div>
+        </div>
+
+        <h3 className="text-sm font-extrabold text-[#171a21] font-heading pt-1">
+          Product Photo
+        </h3>
+        <div className="bg-white rounded-2xl border border-[#e5e7eb] p-3">
+          {delivery.image?.url ? (
+            <button
+              type="button"
+              onClick={openLightbox}
+              className="w-full flex items-center gap-3 text-left cursor-pointer"
+            >
+              <img
+                src={thumbUrl(delivery.image.url, 200)}
+                alt={delivery.productName || "Product"}
+                className="w-16 h-16 rounded-xl object-cover border border-[#e5e7eb] shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-bold text-[#171a21] truncate">
+                  {delivery.productName}
+                </div>
+                <div className="text-xs text-[#c62828] font-semibold mt-0.5 inline-flex items-center gap-1">
+                  <Camera className="w-3.5 h-3.5" />
+                  Tap to view full screen
+                </div>
+              </div>
+            </button>
+          ) : (
+            <div className="text-xs text-[#555d6b] py-2 text-center">
+              No product photo attached.
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -456,7 +515,7 @@ const DeliveryDetailPage = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3 bg-gray-50 rounded-xl border border-[#E5E7EB]">
                 <div
                   className="flex items-center gap-3 cursor-pointer group"
-                  onClick={() => setLightboxOpen(true)}
+                  onClick={openLightbox}
                   title="Click to view full photo"
                 >
                   <div className="relative w-20 h-20 rounded-xl overflow-hidden border border-[#D1D5DB] bg-white shrink-0 shadow-2xs group-hover:border-[#E53935] transition-colors">
@@ -618,39 +677,6 @@ const DeliveryDetailPage = () => {
         </div>
       </div>
 
-      {/* Lightbox Modal for Photo */}
-      {lightboxOpen && delivery.image?.url && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-xs"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <div
-            className="relative max-w-4xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl p-2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
-              <span className="text-xs font-bold text-[#202124]">
-                {delivery.productName} — Photo Preview
-              </span>
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(false)}
-                className="p-1 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-black cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-2 flex items-center justify-center overflow-auto max-h-[75vh]">
-              <img
-                src={delivery.image.url}
-                alt={delivery.productName}
-                className="max-w-full max-h-[70vh] rounded-lg object-contain"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Delete Confirm Dialog */}
       <ConfirmDialog
         open={deleteDialogOpen}
@@ -666,6 +692,40 @@ const DeliveryDetailPage = () => {
       />
     </FormPage>
       </div>
+
+      {/* Lightbox Modal for Photo (shared mobile + desktop) */}
+      {lightboxOpen && delivery.image?.url && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 backdrop-blur-xs"
+          onClick={closeLightbox}
+        >
+          <div
+            className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
+              <span className="text-xs font-bold text-[#202124] truncate pr-2">
+                {delivery.productName} — Photo Preview
+              </span>
+              <button
+                type="button"
+                onClick={closeLightbox}
+                aria-label="Close photo preview"
+                className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-gray-100 text-gray-600 hover:text-black cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-2 flex items-center justify-center overflow-auto max-h-[75vh]">
+              <img
+                src={delivery.image.url}
+                alt={delivery.productName}
+                className="max-w-full max-h-[70vh] rounded-lg object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };

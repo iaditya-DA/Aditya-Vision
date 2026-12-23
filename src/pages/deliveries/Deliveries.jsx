@@ -169,7 +169,7 @@ const Deliveries = () => {
       {/* =================================================================== */}
       <div className="md:hidden pb-20 space-y-3">
         <MobileInnerHeader
-          showBack={false}
+          fallbackTo="/dashboard"
           title="Customer Deliveries"
           subtitle="Track and manage orders"
         />

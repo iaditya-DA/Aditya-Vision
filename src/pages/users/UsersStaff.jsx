@@ -442,7 +442,7 @@ const UsersStaff = () => {
           fallbackTo="/dashboard?more=1"
           title="Users & Staff"
           subtitle={`${stats.total} accounts · ${roles.length} roles`}
-          right={
+          rightAction={
             activeTab === "users"
               ? canCreateStaff && (
                 <button

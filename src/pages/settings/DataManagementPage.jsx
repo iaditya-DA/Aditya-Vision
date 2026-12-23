@@ -600,11 +600,10 @@ const DataManagementPage = () => {
             const isPurge = val?.includes("PERMANENT") || val?.includes("DELETE");
             return (
               <span
-                className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold ${
-                  isPurge
-                    ? "bg-red-50 text-red-700 border border-red-200"
-                    : "bg-blue-50 text-blue-700 border border-blue-200"
-                }`}
+                className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold ${isPurge
+                  ? "bg-red-50 text-red-700 border border-red-200"
+                  : "bg-blue-50 text-blue-700 border border-blue-200"
+                  }`}
               >
                 {val}
               </span>
@@ -666,7 +665,7 @@ const DataManagementPage = () => {
           title="Data Management"
           subtitle="Inspect & purge records"
           backTo="/settings"
-          right={
+          rightAction={
             <button
               type="button"
               onClick={() => {
@@ -694,11 +693,10 @@ const DataManagementPage = () => {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`h-9 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border ${
-                activeTab === t.id
-                  ? "bg-[#c62828] border-[#c62828] text-white"
-                  : "bg-white border-[#e5e7eb] text-[#555d6b]"
-              }`}
+              className={`h-9 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border ${activeTab === t.id
+                ? "bg-[#c62828] border-[#c62828] text-white"
+                : "bg-white border-[#e5e7eb] text-[#555d6b]"
+                }`}
             >
               {t.label}
             </button>
@@ -819,321 +817,316 @@ const DataManagementPage = () => {
       <div className="hidden md:block space-y-6">
         {/* Page Header */}
         <PageHeader
-        title="Data Management & System Cleanup"
-        description="Inspect Cloud Firestore collection metrics, archive historical entities, and permanently purge obsolete business records with full audit safety."
-        action={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              icon={RefreshCw}
-              loading={statsLoading || tabLoading}
-              onClick={() => {
-                loadStats();
-                loadTabData();
-              }}
-            >
-              Refresh Counts
-            </Button>
-            <Link
-              to="/settings"
-              className="px-3 py-2 text-xs font-semibold text-[#6B7280] hover:text-[#202124] hover:bg-gray-100 rounded-xl border border-[#E5E7EB] transition-colors"
-            >
-              Settings Hub
-            </Link>
-          </div>
-        }
-      />
+          title="Data Management & System Cleanup"
+          description="Inspect Cloud Firestore collection metrics, archive historical entities, and permanently purge obsolete business records with full audit safety."
+          action={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                icon={RefreshCw}
+                loading={statsLoading || tabLoading}
+                onClick={() => {
+                  loadStats();
+                  loadTabData();
+                }}
+              >
+                Refresh Counts
+              </Button>
+              <Link
+                to="/settings"
+                className="px-3 py-2 text-xs font-semibold text-[#6B7280] hover:text-[#202124] hover:bg-gray-100 rounded-xl border border-[#E5E7EB] transition-colors"
+              >
+                Settings Hub
+              </Link>
+            </div>
+          }
+        />
 
-      {/* 7 Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
-        {/* Deliveries */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Deliveries</span>
-            <Package className="w-4 h-4 text-[#E53935]" />
+        {/* 7 Metric Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+          {/* Deliveries */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Deliveries</span>
+              <Package className="w-4 h-4 text-[#E53935]" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.deliveriesCount}
+            </div>
+            <div className="text-[10px] text-[#6B7280]">Dispatch orders</div>
           </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.deliveriesCount}
+
+          {/* Drivers */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Drivers</span>
+              <Truck className="w-4 h-4 text-[#E53935]" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.driversCount}
+            </div>
+            <div className="text-[10px] text-[#6B7280]">Fleet personnel</div>
           </div>
-          <div className="text-[10px] text-[#6B7280]">Dispatch orders</div>
+
+          {/* Customers */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Customers</span>
+              <Users className="w-4 h-4 text-[#E53935]" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.customersCount}
+            </div>
+            <div className="text-[10px] text-[#6B7280]">Unique clients</div>
+          </div>
+
+          {/* Users & Staff */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Users & Staff</span>
+              <ShieldCheck className="w-4 h-4 text-[#E53935]" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.usersCount}
+            </div>
+            <div className="text-[10px] text-[#6B7280]">Console accounts</div>
+          </div>
+
+          {/* Payment History (Audit Locked) */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1 relative">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Payments</span>
+              <Lock className="w-3.5 h-3.5 text-amber-600" title="Audit-locked: Hard deletes forbidden" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.paymentsCount}
+            </div>
+            <div className="text-[10px] text-amber-700 font-semibold flex items-center gap-1">
+              <Lock className="w-2.5 h-2.5" /> Audit Locked
+            </div>
+          </div>
+
+          {/* Saved Reports */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Reports</span>
+              <FileSpreadsheet className="w-4 h-4 text-[#E53935]" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.savedReportsCount}
+            </div>
+            <div className="text-[10px] text-[#6B7280]">Saved templates</div>
+          </div>
+
+          {/* Audit Logs */}
+          <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
+            <div className="flex items-center justify-between text-[#6B7280]">
+              <span className="text-[11px] font-bold uppercase">Audit Logs</span>
+              <History className="w-4 h-4 text-[#E53935]" />
+            </div>
+            <div className="text-2xl font-bold text-[#202124]">
+              {statsLoading ? "—" : stats.auditLogsCount}
+            </div>
+            <div className="text-[10px] text-[#16A34A] font-semibold">Immutable</div>
+          </div>
         </div>
 
-        {/* Drivers */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Drivers</span>
-            <Truck className="w-4 h-4 text-[#E53935]" />
-          </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.driversCount}
-          </div>
-          <div className="text-[10px] text-[#6B7280]">Fleet personnel</div>
-        </div>
-
-        {/* Customers */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Customers</span>
-            <Users className="w-4 h-4 text-[#E53935]" />
-          </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.customersCount}
-          </div>
-          <div className="text-[10px] text-[#6B7280]">Unique clients</div>
-        </div>
-
-        {/* Users & Staff */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Users & Staff</span>
-            <ShieldCheck className="w-4 h-4 text-[#E53935]" />
-          </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.usersCount}
-          </div>
-          <div className="text-[10px] text-[#6B7280]">Console accounts</div>
-        </div>
-
-        {/* Payment History (Audit Locked) */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1 relative">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Payments</span>
-            <Lock className="w-3.5 h-3.5 text-amber-600" title="Audit-locked: Hard deletes forbidden" />
-          </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.paymentsCount}
-          </div>
-          <div className="text-[10px] text-amber-700 font-semibold flex items-center gap-1">
-            <Lock className="w-2.5 h-2.5" /> Audit Locked
+        {/* Compliance / Safety Notice */}
+        <div className="bg-[#FFF8F7] border border-[#FCA5A5]/60 rounded-2xl p-4 flex items-start gap-3">
+          <ShieldAlert className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#202124] leading-relaxed">
+            <span className="font-bold text-[#E53935]">Data Integrity Safeguards Active: </span>
+            Bulk deletions require strictly typing <code className="bg-white px-1.5 py-0.5 rounded border border-[#E5E7EB] font-bold text-[#E53935]">DELETE</code> to prevent accidental loss. Drivers with completed deliveries or financial ledgers are automatically archived rather than deleted to protect historical GST and dispatch invoices. All actions are indelibly recorded in the immutable Audit Trail.
           </div>
         </div>
 
-        {/* Saved Reports */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Reports</span>
-            <FileSpreadsheet className="w-4 h-4 text-[#E53935]" />
-          </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.savedReportsCount}
-          </div>
-          <div className="text-[10px] text-[#6B7280]">Saved templates</div>
-        </div>
-
-        {/* Audit Logs */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[#6B7280]">
-            <span className="text-[11px] font-bold uppercase">Audit Logs</span>
-            <History className="w-4 h-4 text-[#E53935]" />
-          </div>
-          <div className="text-2xl font-bold text-[#202124]">
-            {statsLoading ? "—" : stats.auditLogsCount}
-          </div>
-          <div className="text-[10px] text-[#16A34A] font-semibold">Immutable</div>
-        </div>
-      </div>
-
-      {/* Compliance / Safety Notice */}
-      <div className="bg-[#FFF8F7] border border-[#FCA5A5]/60 rounded-2xl p-4 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
-        <div className="text-xs text-[#202124] leading-relaxed">
-          <span className="font-bold text-[#E53935]">Data Integrity Safeguards Active: </span>
-          Bulk deletions require strictly typing <code className="bg-white px-1.5 py-0.5 rounded border border-[#E5E7EB] font-bold text-[#E53935]">DELETE</code> to prevent accidental loss. Drivers with completed deliveries or financial ledgers are automatically archived rather than deleted to protect historical GST and dispatch invoices. All actions are indelibly recorded in the immutable Audit Trail.
-        </div>
-      </div>
-
-      {/* Category Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("deliveries")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "deliveries"
+        {/* Category Tabs */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] pb-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("deliveries")}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "deliveries"
               ? "bg-[#FFF1F0] text-[#E53935] shadow-2xs"
               : "text-[#6B7280] hover:text-[#202124] hover:bg-gray-100"
-          }`}
-        >
-          <Package className="w-4 h-4" />
-          <span>Deliveries ({stats.deliveriesCount})</span>
-        </button>
+              }`}
+          >
+            <Package className="w-4 h-4" />
+            <span>Deliveries ({stats.deliveriesCount})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("drivers")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "drivers"
+          <button
+            type="button"
+            onClick={() => setActiveTab("drivers")}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "drivers"
               ? "bg-[#FFF1F0] text-[#E53935] shadow-2xs"
               : "text-[#6B7280] hover:text-[#202124] hover:bg-gray-100"
-          }`}
-        >
-          <Truck className="w-4 h-4" />
-          <span>Drivers ({stats.driversCount})</span>
-        </button>
+              }`}
+          >
+            <Truck className="w-4 h-4" />
+            <span>Drivers ({stats.driversCount})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("paymentRequests")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "paymentRequests"
+          <button
+            type="button"
+            onClick={() => setActiveTab("paymentRequests")}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "paymentRequests"
               ? "bg-[#FFF1F0] text-[#E53935] shadow-2xs"
               : "text-[#6B7280] hover:text-[#202124] hover:bg-gray-100"
-          }`}
-        >
-          <CreditCard className="w-4 h-4" />
-          <span>Payment Requests</span>
-        </button>
+              }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            <span>Payment Requests</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("savedReports")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "savedReports"
+          <button
+            type="button"
+            onClick={() => setActiveTab("savedReports")}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "savedReports"
               ? "bg-[#FFF1F0] text-[#E53935] shadow-2xs"
               : "text-[#6B7280] hover:text-[#202124] hover:bg-gray-100"
-          }`}
-        >
-          <FileSpreadsheet className="w-4 h-4" />
-          <span>Saved Reports ({stats.savedReportsCount})</span>
-        </button>
+              }`}
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Saved Reports ({stats.savedReportsCount})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("auditLogs")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "auditLogs"
+          <button
+            type="button"
+            onClick={() => setActiveTab("auditLogs")}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "auditLogs"
               ? "bg-[#FFF1F0] text-[#E53935] shadow-2xs"
               : "text-[#6B7280] hover:text-[#202124] hover:bg-gray-100"
-          }`}
-        >
-          <History className="w-4 h-4" />
-          <span>Audit Trail ({stats.auditLogsCount})</span>
-        </button>
-      </div>
+              }`}
+          >
+            <History className="w-4 h-4" />
+            <span>Audit Trail ({stats.auditLogsCount})</span>
+          </button>
+        </div>
 
-      {/* Tab Filter Toolbar (For manageable tabs) */}
-      {activeTab !== "auditLogs" && (
-        <div className="bg-white p-4 rounded-2xl border border-[#E5E7EB] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex-1 max-w-md">
-            <SearchBar
-              value={searchQuery}
-              onChange={(val) => {
-                setSearchQuery(val);
-                setCurrentPage(1);
-              }}
-              placeholder={`Search ${activeTab}...`}
-            />
-          </div>
-
-          {(activeTab === "deliveries" || activeTab === "drivers" || activeTab === "paymentRequests") && (
-            <div className="w-48">
-              <Select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
+        {/* Tab Filter Toolbar (For manageable tabs) */}
+        {activeTab !== "auditLogs" && (
+          <div className="bg-white p-4 rounded-2xl border border-[#E5E7EB] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex-1 max-w-md">
+              <SearchBar
+                value={searchQuery}
+                onChange={(val) => {
+                  setSearchQuery(val);
                   setCurrentPage(1);
                 }}
-                options={[
-                  { value: "", label: "All Statuses" },
-                  ...(activeTab === "deliveries"
-                    ? [
+                placeholder={`Search ${activeTab}...`}
+              />
+            </div>
+
+            {(activeTab === "deliveries" || activeTab === "drivers" || activeTab === "paymentRequests") && (
+              <div className="w-48">
+                <Select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  options={[
+                    { value: "", label: "All Statuses" },
+                    ...(activeTab === "deliveries"
+                      ? [
                         { value: "Pending", label: "Pending" },
                         { value: "Out for Delivery", label: "Out for Delivery" },
                         { value: "Delivered", label: "Delivered" },
                         { value: "Cancelled", label: "Cancelled" },
                       ]
-                    : activeTab === "drivers"
-                    ? [
-                        { value: "Active", label: "Active" },
-                        { value: "Inactive", label: "Inactive" },
-                        { value: "Archived", label: "Archived" },
-                      ]
-                    : [
-                        { value: "Pending", label: "Pending" },
-                        { value: "Approved", label: "Approved" },
-                        { value: "Rejected", label: "Rejected" },
-                      ]),
-                ]}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Bulk Action Bar (when selectable tab and items selected) */}
-      {activeTab !== "auditLogs" && selectedIds.length > 0 && (
-        <div className="bg-[#FFF1F0] border border-[#FCA5A5] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#E53935]">
-            <CheckSquare className="w-5 h-5 text-[#E53935]" />
-            <span>
-              Selected: {selectedIds.length}{" "}
-              {activeTab === "deliveries"
-                ? "Deliveries"
-                : activeTab === "drivers"
-                ? "Drivers"
-                : activeTab === "paymentRequests"
-                ? "Payment Requests"
-                : "Reports"}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              icon={X}
-              onClick={() => setSelectedIds([])}
-            >
-              Clear
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              icon={Trash2}
-              onClick={() => setBulkDialogOpen(true)}
-            >
-              Delete Selected ({selectedIds.length})
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Table Card */}
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-2xs overflow-hidden">
-        {tabLoading ? (
-          <div className="py-20 text-center text-xs text-[#6B7280]">
-            <RefreshCw className="w-6 h-6 text-[#E53935] animate-spin mx-auto mb-2" />
-            Loading {activeTab} data...
-          </div>
-        ) : filteredData.length === 0 ? (
-          <div className="p-12">
-            <EmptyState
-              title={`No ${activeTab} records found`}
-              description="There are no records matching your current filter criteria."
-            />
-          </div>
-        ) : (
-          <>
-            <DataTable
-              columns={columns}
-              data={paginatedData}
-              keyField="id"
-              selectable={activeTab !== "auditLogs"}
-              selectedIds={selectedIds}
-              onSelectionChange={setSelectedIds}
-            />
-
-            {filteredData.length > PAGE_SIZE && (
-              <div className="p-4 border-t border-[#E5E7EB]">
-                <Pagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={setCurrentPage}
+                      : activeTab === "drivers"
+                        ? [
+                          { value: "Active", label: "Active" },
+                          { value: "Inactive", label: "Inactive" },
+                          { value: "Archived", label: "Archived" },
+                        ]
+                        : [
+                          { value: "Pending", label: "Pending" },
+                          { value: "Approved", label: "Approved" },
+                          { value: "Rejected", label: "Rejected" },
+                        ]),
+                  ]}
                 />
               </div>
             )}
-          </>
+          </div>
         )}
-      </div>
+
+        {/* Bulk Action Bar (when selectable tab and items selected) */}
+        {activeTab !== "auditLogs" && selectedIds.length > 0 && (
+          <div className="bg-[#FFF1F0] border border-[#FCA5A5] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#E53935]">
+              <CheckSquare className="w-5 h-5 text-[#E53935]" />
+              <span>
+                Selected: {selectedIds.length}{" "}
+                {activeTab === "deliveries"
+                  ? "Deliveries"
+                  : activeTab === "drivers"
+                    ? "Drivers"
+                    : activeTab === "paymentRequests"
+                      ? "Payment Requests"
+                      : "Reports"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                icon={X}
+                onClick={() => setSelectedIds([])}
+              >
+                Clear
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Trash2}
+                onClick={() => setBulkDialogOpen(true)}
+              >
+                Delete Selected ({selectedIds.length})
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Table Card */}
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-2xs overflow-hidden">
+          {tabLoading ? (
+            <div className="py-20 text-center text-xs text-[#6B7280]">
+              <RefreshCw className="w-6 h-6 text-[#E53935] animate-spin mx-auto mb-2" />
+              Loading {activeTab} data...
+            </div>
+          ) : filteredData.length === 0 ? (
+            <div className="p-12">
+              <EmptyState
+                title={`No ${activeTab} records found`}
+                description="There are no records matching your current filter criteria."
+              />
+            </div>
+          ) : (
+            <>
+              <DataTable
+                columns={columns}
+                data={paginatedData}
+                keyField="id"
+                selectable={activeTab !== "auditLogs"}
+                selectedIds={selectedIds}
+                onSelectionChange={setSelectedIds}
+              />
+
+              {filteredData.length > PAGE_SIZE && (
+                <div className="p-4 border-t border-[#E5E7EB]">
+                  <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={setCurrentPage}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Single Delete Confirm Dialog */}
@@ -1153,17 +1146,17 @@ const DataManagementPage = () => {
           activeTab === "deliveries"
             ? "Delivery Order"
             : activeTab === "drivers"
-            ? "Fleet Driver"
-            : activeTab === "paymentRequests"
-            ? "Payment Request"
-            : "Saved Report"
+              ? "Fleet Driver"
+              : activeTab === "paymentRequests"
+                ? "Payment Request"
+                : "Saved Report"
         }
         recordTitle={
           singleTarget
             ? singleTarget.name ||
-              singleTarget.title ||
-              singleTarget.customerName ||
-              `#${singleTarget.id}`
+            singleTarget.title ||
+            singleTarget.customerName ||
+            `#${singleTarget.id}`
             : ""
         }
         confirmText={
@@ -1187,10 +1180,10 @@ const DataManagementPage = () => {
           activeTab === "deliveries"
             ? "Customer Deliveries"
             : activeTab === "drivers"
-            ? "Fleet Drivers (Archived if linked)"
-            : activeTab === "paymentRequests"
-            ? "Payment Requisitions"
-            : "Saved Reports"
+              ? "Fleet Drivers (Archived if linked)"
+              : activeTab === "paymentRequests"
+                ? "Payment Requisitions"
+                : "Saved Reports"
         }
         selectedCount={selectedIds.length}
         requireKeyword="DELETE"

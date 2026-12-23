@@ -1141,7 +1141,7 @@ const Reports = () => {
           fallbackTo="/dashboard?more=1"
           title="Reports"
           subtitle="Analytics & exports"
-          right={
+          rightAction={
             activeTab === "builder" && (
               <button
                 type="button"

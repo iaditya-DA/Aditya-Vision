@@ -332,7 +332,7 @@ const SettingsPage = () => {
             title={activeSectionMeta.label}
             subtitle={isCurrentSectionDirty ? "Unsaved changes" : "Tap Save to apply"}
             onBack={() => setMobileSectionOpen(false)}
-            right={
+            rightAction={
               <button
                 type="button"
                 disabled={saving}
